@@ -5,6 +5,9 @@ const Registration = lazy(() => import('./Registration.jsx'));
 const Admin = lazy(() => import('./Admin.jsx'));
 const CurrentAffairs = lazy(() => import('./CurrentAffairs.jsx'));
 const CurrentAffairsAdmin = lazy(() => import('./CurrentAffairsAdmin.jsx'));
+const MemberLogin = lazy(() => import('./MemberLogin.jsx'));
+const Reviews = lazy(() => import('./Reviews.jsx'));
+import WhatsAppFollow from './WhatsAppFollow.jsx';
 
 function RouteLoading() {
   return <main role="status" aria-live="polite" style={{ minHeight: '45vh', display: 'grid', placeItems: 'center', padding: '2rem', color: '#17263A' }}>पेज लोड हो रहा है…</main>;
@@ -16,6 +19,8 @@ function readRoute() {
   if (route.startsWith('/admin')) return '/admin';
   if (route.startsWith('/register')) return '/register';
   if (route.startsWith('/current-affairs')) return '/current-affairs';
+  if (route.startsWith('/login')) return '/login';
+  if (route.startsWith('/reviews')) return '/reviews';
   if (route.startsWith('/about')) return '/about';
   if (route.startsWith('/contact')) return '/contact';
   return '/';
@@ -33,7 +38,7 @@ try {
   }
 } catch (e) { /* storage band ho to koi dikkat nahi */ }
 
-export default function App() {
+function AppRoutes() {
   const [route, setRoute] = useState(readRoute);
   useEffect(() => {
     const update = () => setRoute(readRoute());
@@ -45,7 +50,13 @@ export default function App() {
   if (route === '/admin') return <><SiteHeader page="admin" /><Suspense fallback={<RouteLoading />}><Admin onHome={home} onRegister={() => { window.location.hash = '/register'; }} /></Suspense></>;
   if (route === '/current-affairs') return <><SiteHeader page="current-affairs" /><Suspense fallback={<RouteLoading />}><CurrentAffairs onHome={home} /></Suspense></>;
   if (route === '/ca-admin') return <><SiteHeader page="current-affairs" /><Suspense fallback={<RouteLoading />}><CurrentAffairsAdmin onHome={home} /></Suspense></>;
+  if (route === '/login') return <><SiteHeader page="login" /><Suspense fallback={<RouteLoading />}><MemberLogin onHome={home} /></Suspense></>;
+  if (route === '/reviews') return <><SiteHeader page="reviews" /><Suspense fallback={<RouteLoading />}><Reviews onHome={home} /></Suspense></>;
   if (route === '/about') return <><SiteHeader page="about" /><Home page="about" /></>;
   if (route === '/contact') return <><SiteHeader page="contact" /><Home page="contact" /></>;
   return <><SiteHeader page="home" /><Home page="home" /></>;
+}
+
+export default function App() {
+  return <><AppRoutes /><WhatsAppFollow /></>;
 }

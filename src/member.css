@@ -1,0 +1,17 @@
+.wa-follow{position:fixed;left:14px;bottom:14px;z-index:60;display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;background:#128c4a;color:#fff;font:600 13px/1.2 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.28);max-width:calc(100vw - 28px)}
+.wa-follow:hover,.wa-follow:focus-visible{background:#0f7a40;outline:2px solid #fff;outline-offset:2px}
+@media (max-width:640px){.wa-follow span{display:none}.wa-follow{padding:12px}}
+@media print{.wa-follow{display:none}}
+.member-card h2{margin:0 0 12px}
+.member-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.member-grid span{display:block;font-size:12px;opacity:.7}
+.member-grid b{display:block;margin-top:2px}
+a.booking-submit{display:inline-block;text-align:center;text-decoration:none}
+.rv-stars{display:inline-flex;gap:4px}
+.rv-stars button{background:none;border:0;padding:2px;cursor:pointer;color:inherit}
+.rv-stars svg{color:#9a9a9a}
+.rv-stars svg.on{color:#f5a623;fill:#f5a623}
+.rv-list{max-width:820px;margin:24px auto;padding:0 16px;display:grid;gap:12px}
+.rv-item{border:1px solid rgba(128,128,128,.35);border-radius:12px;padding:14px;background:rgba(255,255,255,.06)}
+.rv-item header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rv-item p{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}

@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, CheckCircle2, Printer, ShieldCheck } from 'lucide-
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { getISTDate } from './lib/dateUtils.js';
 import './Booking.css';
-import { LIBRARY_NAME, LIBRARY_NAME_EN, LIBRARY_TAGLINE } from './libraryConfig.js';
+import { LIBRARY_NAME, LIBRARY_NAME_EN, LIBRARY_TAGLINE, REGISTRATION_EXTRA_FIELDS } from './libraryConfig.js';
 import LibraryBrand from './LibraryBrand.jsx';
 import './print-form.css';
 
@@ -24,6 +24,7 @@ function validTill(iso) {
 
 export default function Registration({ onHome, onAdmin }) {
   const [form, setForm] = useState(blankForm);
+  const [extra, setExtra] = useState({});
   const [seats, setSeats] = useState([]);
   const [loadingSeats, setLoadingSeats] = useState(isSupabaseConfigured);
   const [seatLoadError, setSeatLoadError] = useState('');
@@ -78,7 +79,7 @@ export default function Registration({ onHome, onAdmin }) {
     setSubmitting(true);
     try {
       const submittedId = crypto.randomUUID();
-      const payload = { id: submittedId, full_name: form.full_name.trim(), father_name: form.father_name.trim(), date_of_birth: form.date_of_birth, mobile: form.mobile.trim(), alternate_mobile: form.alternate_mobile.trim() || null, address: form.address.trim(), emergency_contact: form.emergency_contact.trim(), id_type: form.id_type, joining_date: form.joining_date, seat_no: Number(form.seat_no), status: 'pending' };
+      const payload = { id: submittedId, full_name: form.full_name.trim(), father_name: form.father_name.trim(), date_of_birth: form.date_of_birth, mobile: form.mobile.trim(), alternate_mobile: form.alternate_mobile.trim() || null, address: form.address.trim(), emergency_contact: form.emergency_contact.trim(), id_type: form.id_type, joining_date: form.joining_date, seat_no: Number(form.seat_no), status: 'pending', ...(REGISTRATION_EXTRA_FIELDS.length ? { extra } : {}) };
       // Do not SELECT the new row here: public visitors must not have read access to PII records.
       const { error: insertError } = await supabase.from('library_registrations').insert(payload);
       if (insertError) {
@@ -112,6 +113,13 @@ export default function Registration({ onHome, onAdmin }) {
         <label className="booking-field-wide">वर्तमान / स्थायी पता *<textarea name="address" value={form.address} onChange={update} required minLength="8" maxLength="500" rows="3" autoComplete="street-address" placeholder="मकान/गली, गाँव/शहर, तहसील, जिला"/></label>
         <label>पहचान-पत्र का प्रकार *<select name="id_type" value={form.id_type} onChange={update} required><option>Aadhaar Card</option><option>Voter ID</option><option>PAN Card</option><option>Driving Licence</option><option>Other Government ID</option></select></label>
         <label>लाइब्रेरी जॉइन करने की तारीख *<input name="joining_date" type="date" value={form.joining_date} onChange={update} required/></label>
+        {REGISTRATION_EXTRA_FIELDS.map(f => {
+          const set = (e) => setExtra(p => ({ ...p, [f.name]: e.target.value }));
+          const common = { value: extra[f.name] || '', onChange: set, required: Boolean(f.required), maxLength: f.maxLength || 200, placeholder: f.placeholder };
+          return <label key={f.name} className={f.type === 'textarea' ? 'booking-field-wide' : ''}>{f.label}{f.required ? ' *' : ''}
+            {f.type === 'select' ? <select value={common.value} onChange={set} required={common.required}><option value="">चुनें</option>{(f.options || []).map(o => <option key={o}>{o}</option>)}</select>
+              : f.type === 'textarea' ? <textarea rows="3" {...common} /> : <input type={f.type || 'text'} {...common} />}</label>;
+        })}
       </div>
       <div className="booking-id-note"><ShieldCheck size={22}/><div><strong>पहचान-पत्र की फोटोकॉपी ऑनलाइन अपलोड नहीं करनी है।</strong><p>आधार कार्ड या किसी अन्य मान्य पहचान-पत्र की फोटोकॉपी लाइब्रेरी में रजिस्ट्रेशन फॉर्म और निर्धारित फीस जमा करते समय स्वयं उपलब्ध कराएँ। इस ऑनलाइन फॉर्म में पूरा आधार नंबर न लिखें। यह लाइब्रेरी का रजिस्ट्रेशन फॉर्म है, पुलिस सत्यापन प्रमाणपत्र नहीं; यदि सत्यापन आवश्यक हो तो संबंधित आधिकारिक प्रक्रिया अपनाएँ।</p></div></div>
       <div className="booking-seat-head"><div><span className="booking-kicker">STEP 02 / CHOOSE YOUR DESK</span><h2>अपनी सीट चुनें</h2><p>हरा = उपलब्ध · ग्रे = बुक्ड</p></div><div className="booking-seat-legend"><span><i className="seat-dot available"/> उपलब्ध</span><span><i className="seat-dot booked"/> बुक्ड</span>{seatLoadError && <button type="button" className="booking-print" onClick={loadSeats} disabled={loadingSeats}>फिर प्रयास करें</button>}</div></div>
@@ -119,7 +127,7 @@ export default function Registration({ onHome, onAdmin }) {
       <input type="hidden" name="seat_no" value={form.seat_no}/>
       {form.seat_no && <p className="booking-selected-seat">चुनी गई सीट: <strong>#{form.seat_no}</strong></p>}
       {error && <div className="booking-error" role="alert">{error}</div>}
-      {message && <div className="booking-success" role="status"><CheckCircle2 size={20}/><span>{message}{receipt && <small> Registration Number: {receipt.registration_no} · सीट भुगतान के बाद आवंटित होगी।</small>}</span></div>}
+      {message && <div className="booking-success" role="status"><CheckCircle2 size={20}/><span>{message}{receipt && <small> Registration Number: {receipt.registration_no} · सीट भुगतान के बाद आवंटित होगी। · सदस्य लॉगिन: मोबाइल नंबर + यही Registration Number।</small>}</span></div>}
       <div className="booking-terms"><label className="booking-consent"><input type="checkbox" required/> <span>मैं पुष्टि करता/करती हूँ कि दी गई जानकारी सही है और लाइब्रेरी के नियमों का पालन करूँगा/करूँगी। *</span></label></div>
       <div className="booking-actions"><button className="booking-submit" type="submit" disabled={submitting || loadingSeats || Boolean(receipt)}>{submitting ? 'जमा हो रहा है…' : receipt ? 'रजिस्ट्रेशन जमा हो गया' : 'रजिस्ट्रेशन जमा करें'}</button>{receipt && <button className="booking-print" type="button" onClick={() => window.print()}><Printer size={17}/> फॉर्म + ID Card PDF प्राप्त करें</button>}</div>
       <div className="booking-signatures"><div>आवेदक के हस्ताक्षर</div><div>लाइब्रेरी प्रतिनिधि के हस्ताक्षर</div><div>रसीद / शुल्क विवरण</div></div>
