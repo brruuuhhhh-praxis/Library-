@@ -83,7 +83,7 @@ export default function Registration({ onHome, onAdmin }) {
       // Do not SELECT the new row here: public visitors must not have read access to PII records.
       const { error: insertError } = await supabase.from('library_registrations').insert(payload);
       if (insertError) {
-        setError(insertError.code === '23505' || /seat|duplicate|unique/i.test(insertError.message) ? 'माफ़ कीजिए, यह सीट अभी किसी और ने बुक कर ली है। कृपया दूसरी उपलब्ध सीट चुनें।' : 'रजिस्ट्रेशन जमा नहीं हो पाया। कृपया जानकारी जाँचकर फिर प्रयास करें।');
+        setError(insertError.code === '23505' || /seat|duplicate|unique/i.test(insertError.message) ? 'माफ़ कीजिए, यह सीट अभी किसी और ने बुक कर ली है। कृपया दूसरी उपलब्ध सीट चुनें।' : `रजिस्ट्रेशन जमा नहीं हो पाया। कृपया जानकारी जाँचकर फिर प्रयास करें। (${insertError.message})`);
         await loadSeats();
         return;
       }

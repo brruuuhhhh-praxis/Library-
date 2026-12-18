@@ -4,6 +4,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import './Booking.css';
 import { LIBRARY_TAGLINE } from './libraryConfig.js';
 import LibraryBrand from './LibraryBrand.jsx';
+import AdminSeatPanel from './AdminSeatPanel.jsx';
 
 export default function Admin({ onHome, onRegister }) {
   const [session, setSession] = useState(null);
@@ -17,6 +18,7 @@ export default function Admin({ onHome, onRegister }) {
   const [printRecord, setPrintRecord] = useState(null);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [selectedSeat, setSelectedSeat] = useState(null);
 
   useEffect(() => {
     if (!supabase) { setChecking(false); return; }
@@ -34,7 +36,7 @@ export default function Admin({ onHome, onRegister }) {
     try {
       const [seatRes, regRes] = await Promise.all([
         supabase.from('library_seats').select('seat_no,status').order('seat_no'),
-        supabase.from('library_registrations').select('id,full_name,father_name,date_of_birth,mobile,alternate_mobile,address,emergency_contact,id_type,joining_date,seat_no,status,created_at').order('created_at', { ascending: false }).limit(500)
+        supabase.from('library_registrations').select('id,full_name,father_name,date_of_birth,mobile,alternate_mobile,address,emergency_contact,id_type,joining_date,seat_no,status,created_at,extra').order('created_at', { ascending: false }).limit(500)
       ]);
       if (seatRes.error || regRes.error) {
         setSeats([]);
@@ -138,6 +140,8 @@ export default function Admin({ onHome, onRegister }) {
   }
 
 
+  const liveBySeat = useMemo(() => Object.fromEntries(registrations.filter(r => r.status === 'pending' || r.status === 'active').map(r => [r.seat_no, r])), [registrations]);
+
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
     if (!q) return registrations;
@@ -152,7 +156,13 @@ export default function Admin({ onHome, onRegister }) {
       <div className="admin-toolbar"><div><h2>डैशबोर्ड</h2><p>रिकॉर्ड केवल आपके अधिकृत एडमिन लॉगिन से दिखाई देते हैं।</p></div><div className="admin-toolbar-actions"><button className="booking-print" type="button" onClick={loadData}><RefreshCw size={16}/> रिफ्रेश</button><button className="booking-print" type="button" onClick={()=>supabase.auth.signOut()}><LogOut size={16}/> लॉगआउट</button></div></div>
       {error && <div className="booking-error">{error}</div>}
       <div className="admin-summary"><article><span>कुल सीटें</span><strong>{seats.length}</strong></article><article><span>खाली सीटें</span><strong>{seats.filter(s=>s.status==='available').length}</strong></article><article><span>बुक्ड सीटें</span><strong>{seats.filter(s=>s.status==='booked').length}</strong></article><article><span>रजिस्ट्रेशन रिकॉर्ड</span><strong>{registrations.length}</strong></article></div>
-      <div className="admin-panel"><div className="admin-panel-head"><div><h3>सीट मैनेजमेंट</h3><p>बुक्ड सीट को खाली करने पर उसका active/pending रजिस्ट्रेशन cancelled होगा।</p></div></div><div className="admin-seat-grid">{seats.map(seat=><button key={seat.seat_no} type="button" onClick={()=>changeSeat(seat)} className={`admin-seat ${seat.status==='available'?'is-available':'is-booked'}`} disabled={loading}><strong>{String(seat.seat_no).padStart(2,'0')}</strong><small>{seat.status==='available'?'खाली · बुक करें':'बुक्ड · खाली करें'}</small></button>)}</div></div>
+      <div className="admin-panel"><div className="admin-panel-head"><div><h3>सीट मैनेजमेंट</h3><p>बुक्ड सीट को खाली करने पर उसका active/pending रजिस्ट्रेशन cancelled होगा।</p></div></div><div className="admin-seat-grid">{seats.map(seat=><button key={seat.seat_no} type="button" onClick={()=>setSelectedSeat(seat.seat_no)} className={`admin-seat ${seat.status==='available'?'is-available':'is-booked'}`} disabled={loading}><strong>{String(seat.seat_no).padStart(2,'0')}</strong><small>{liveBySeat[seat.seat_no] ? liveBySeat[seat.seat_no].full_name : seat.status==='available' ? 'खाली · सदस्य जोड़ें' : 'ब्लॉक · खोलें'}</small></button>)}</div></div>
+      {selectedSeat != null && (() => {
+        const seat = seats.find(s => s.seat_no === selectedSeat);
+        if (!seat) return null;
+        const record = liveBySeat[seat.seat_no];
+        return <AdminSeatPanel key={`${seat.seat_no}:${record?.id || 'new'}`} seat={seat} record={record} busy={loading} onClose={() => setSelectedSeat(null)} onChanged={async () => { await loadData(); setSelectedSeat(null); }} onToggleSeat={changeSeat} onAction={registrationAction} />;
+      })()}
       <div className="admin-panel"><div className="admin-panel-head"><div><h3>रजिस्ट्रेशन रिकॉर्ड</h3><p>रिकॉर्ड चुनकर आवेदन को प्रिंट किया जा सकता है।</p></div><label className="admin-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="नाम, मोबाइल या सीट खोजें"/></label></div>
         {loading ? <div className="booking-empty-state">रिकॉर्ड लोड हो रहे हैं…</div> : filtered.length===0 ? <div className="booking-empty-state">कोई रिकॉर्ड नहीं मिला।</div> : <div className="admin-record-list">{filtered.map(r=><article className="admin-record" key={r.id}><div className="admin-record-main"><div><strong>{r.full_name}</strong><span>पिता/अभिभावक: {r.father_name}</span><span>मोबाइल: {r.mobile}</span><span>सीट #{r.seat_no} · {r.status==='active'?'सक्रिय':r.status==='cancelled'?'रद्द':'लंबित'}</span></div><span className={`admin-status ${r.status}`}>{r.status==='active'?'ACTIVE':r.status==='cancelled'?'CANCELLED':'PENDING'}</span></div><details><summary>पूरा विवरण देखें</summary><div className="admin-record-details"><span>जन्मतिथि: {r.date_of_birth || '—'}</span><span>वैकल्पिक मोबाइल: {r.alternate_mobile || '—'}</span><span>आपातकालीन संपर्क: {r.emergency_contact || '—'}</span><span>पता: {r.address}</span><span>पहचान-पत्र प्रकार: {r.id_type}</span><span>जॉइनिंग तारीख: {r.joining_date || '—'}</span><span>आवेदन: {new Date(r.created_at).toLocaleString('en-IN')}</span></div></details><div className="admin-record-actions">{r.status === 'pending' && <><button className="booking-submit admin-action-confirm" type="button" disabled={loading} onClick={() => registrationAction(r, 'confirm')}>✓ Confirm</button><button className="booking-print admin-action-reject" type="button" disabled={loading} onClick={() => registrationAction(r, 'reject')}>✕ Reject</button></>}{r.status === 'active' && <button className="booking-print admin-action-reject" type="button" disabled={loading} onClick={() => registrationAction(r, 'cancel')}>Membership Cancel करें</button>}<button className="booking-print admin-record-print" type="button" onClick={()=>{setPrintRecord(r);setTimeout(()=>window.print(),150);}}>आवेदन प्रिंट करें</button></div></article>)}</div>}
       </div>

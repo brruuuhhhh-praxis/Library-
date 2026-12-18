@@ -1,0 +1,6 @@
+.seat-panel{border:2px solid #b3202e}
+.seat-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.seat-panel-head button.close{background:none;border:0;cursor:pointer;color:inherit}
+.seat-panel .seat-meta{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 12px;font-size:14px}
+.seat-panel .seat-note{padding:10px 12px;border-radius:10px;background:rgba(179,32,46,.08);margin-bottom:12px;font-size:14px}
+.seat-panel .seat-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
