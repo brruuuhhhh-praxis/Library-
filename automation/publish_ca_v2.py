@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-"""Daily current affairs v2.
-Sources (RSS + DIPR) -> rule-based pre-filter -> Gemini Hindi summaries + exam tags -> validation -> Supabase.
-If Gemini is missing/fails, rule-based extractive summaries are published instead (no AI).
-Only items dated the previous India calendar day are used. Nothing is invented: every row keeps its source link.
-"""
+"""Daily current-affairs NOTES (v3). Sources (RSS + DIPR) -> rule pre-filter -> Gemini (exam-style notes + tags)
+-> validation -> Supabase. If Gemini fails, rule-based extractive notes are published (no AI).
+Nothing is invented: every row keeps its source link."""
 from __future__ import annotations
 
 import datetime as dt
@@ -21,10 +19,11 @@ from publish_current_affairs import FEEDS, IST, fetch_dipr, http_get, log, parse
 MODEL = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
 EXAMS = ["UPSC", "RPSC", "RSSB", "SSC", "RRB"]
 TARGETS = {"national": 15, "rajasthan": 10, "international": 5}
-POOL = {"national": 45, "rajasthan": 35, "international": 20}
+POOL = {"national": 45, "rajasthan": 40, "international": 20}
+TOPICS = ["राजव्यवस्था", "अर्थव्यवस्था", "अंतरराष्ट्रीय संबंध", "विज्ञान-तकनीक", "पर्यावरण", "रक्षा", "खेल",
+          "पुरस्कार-नियुक्ति", "रिपोर्ट-सूचकांक", "रेलवे-परिवहन", "योजना", "राजस्थान विशेष", "अन्य"]
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
 
-# Extra Hindi feeds (a feed that fails or is empty is just logged and skipped).
 EXTRA_FEEDS = [
     {"url": "https://feeds.bbci.co.uk/hindi/india/rss.xml", "name": "BBC हिंदी / भारत", "category": "national"},
     {"url": "https://feeds.bbci.co.uk/hindi/international/rss.xml", "name": "BBC हिंदी / अंतरराष्ट्रीय", "category": "international"},
@@ -32,6 +31,11 @@ EXTRA_FEEDS = [
     {"url": "https://rss.dw.com/xml/rss-hi-all", "name": "DW हिंदी", "category": "international"},
     {"url": "https://api.livehindustan.com/feeds/rss/national/rssfeed.xml", "name": "हिन्दुस्तान / राष्ट्रीय", "category": "national"},
     {"url": "https://api.livehindustan.com/feeds/rss/business/rssfeed.xml", "name": "हिन्दुस्तान / बिज़नेस", "category": "national"},
+    # Rajasthan (extra sources; a dead feed is just logged and skipped)
+    {"url": "https://www.thehindu.com/news/national/rajasthan/feeder/default.rss", "name": "The Hindu / Rajasthan", "category": "rajasthan"},
+    {"url": "https://indianexpress.com/section/cities/jaipur/feed/", "name": "The Indian Express / Jaipur", "category": "rajasthan"},
+    {"url": "https://timesofindia.indiatimes.com/rssfeeds/3012535.cms", "name": "Times of India / Jaipur", "category": "rajasthan"},
+    {"url": "https://www.amarujala.com/rss/rajasthan.xml", "name": "अमर उजाला / राजस्थान", "category": "rajasthan"},
 ]
 
 # ---------------- rule-based relevance ----------------
@@ -42,8 +46,8 @@ GROUPS = {
             ["सुप्रीम कोर्ट", "उच्चतम न्यायालय", "उच्च न्यायालय", "हाईकोर्ट", "संविधान", "फैसला", "निर्वाचन आयोग", "संसद", "लोकसभा", "राज्यसभा"]),
     "economy": (2, ["rbi", "repo", "gdp", "inflation", "budget", "gst", "exports", "imports", "fiscal", "sebi", "nabard", "bank", "msme"],
                 ["रिजर्व बैंक", "रिज़र्व बैंक", "रेपो", "जीडीपी", "मुद्रास्फीति", "महंगाई", "बजट", "जीएसटी", "निर्यात", "आयात", "राजकोषीय", "सेबी", "नाबार्ड", "बैंक"]),
-    "report": (2, ["report", "index", "ranking", "survey", "census"],
-               ["रिपोर्ट", "सूचकांक", "रैंकिंग", "सर्वेक्षण", "जनगणना", "आंकड़े"]),
+    "report": (2, ["report", "index", "ranking", "ranked", "survey", "census"],
+               ["रिपोर्ट", "सूचकांक", "रैंकिंग", "रैंक", "सर्वेक्षण", "जनगणना", "आंकड़े"]),
     "intl": (2, ["united nations", "world health organization", "imf", "world bank", "g20", "brics", "asean", "quad", "nato", "agreement", "treaty", "summit", "mou", "bilateral", "sanctions"],
              ["संयुक्त राष्ट्र", "विश्व स्वास्थ्य संगठन", "आईएमएफ", "विश्व बैंक", "जी20", "ब्रिक्स", "आसियान", "क्वाड", "नाटो", "समझौता", "संधि", "शिखर सम्मेलन", "द्विपक्षीय", "प्रतिबंध"]),
     "science": (2, ["isro", "drdo", "satellite", "nasa", "space", "vaccine", "quantum", "semiconductor", "research"],
@@ -52,15 +56,21 @@ GROUPS = {
             ["जलवायु", "वन्यजीव", "बाघ", "राष्ट्रीय उद्यान", "जैव विविधता", "प्रदूषण", "आर्द्रभूमि", "रामसर", "उत्सर्जन"]),
     "defence": (2, ["missile", "defence", "exercise", "navy", "army", "air force", "warship"],
                 ["मिसाइल", "रक्षा", "युद्धाभ्यास", "सैन्य अभ्यास", "नौसेना", "सेना", "वायुसेना", "युद्धपोत"]),
-    "awards": (2, ["award", "appointed", "appoints", "elected", "winner", "medal", "champion", "trophy", "record"],
-               ["पुरस्कार", "सम्मान", "नियुक्त", "निर्वाचित", "विजेता", "पदक", "स्वर्ण", "चैंपियन", "रिकॉर्ड"]),
+    "awards": (2, ["award", "awarded", "appointed", "appoints", "takes charge", "sworn in", "elected", "winner", "medal", "champion", "trophy", "record"],
+               ["पुरस्कार", "सम्मान", "नियुक्त", "कार्यभार", "शपथ", "निर्वाचित", "विजेता", "पदक", "स्वर्ण", "चैंपियन", "रिकॉर्ड"]),
+    "static": (2, ["inaugurated", "inaugurates", "hosts", "world cup", "gold medal", "international day", "world day", "released", "unveils", "gi tag"],
+               ["उद्घाटन", "मेजबान", "विश्व कप", "दिवस", "पुस्तक", "विमोचन", "थीम", "जीआई टैग"]),
     "rail": (2, ["railway", "railways", "vande bharat", "metro", "bullet train"],
              ["रेल", "वंदे भारत", "मेट्रो", "बुलेट ट्रेन"]),
     "rajasthan": (1, ["rajasthan", "jaipur", "jodhpur", "udaipur"],
                   ["राजस्थान", "जयपुर", "जोधपुर", "उदयपुर", "बीकानेर", "कोटा", "अजमेर", "मारवाड़", "मेवाड़"]),
 }
-NEG = (["ipl", "bollywood", "film", "actor", "actress", "box office", "murder", "arrested", "road accident", "viral", "wedding", "horoscope", "celebrity"],
-       ["आईपीएल", "बॉलीवुड", "फिल्म", "अभिनेता", "अभिनेत्री", "हत्या", "गिरफ्तार", "सड़क हादसा", "दुर्घटना", "वायरल", "शादी", "राशिफल", "सेलिब्रिटी"])
+NEG = (["ipl", "bollywood", "film", "actor", "actress", "box office", "murder", "arrested", "road accident", "viral", "wedding", "horoscope", "celebrity",
+        "slams", "hits out", "alleges", "accuses", "rally"],
+       ["आईपीएल", "बॉलीवुड", "फिल्म", "अभिनेता", "अभिनेत्री", "हत्या", "गिरफ्तार", "सड़क हादसा", "दुर्घटना", "वायरल", "शादी", "राशिफल", "सेलिब्रिटी",
+        "पलटवार", "आरोप", "निशाना", "रैली", "भाषण"])
+TOPIC_OF = [("policy", "योजना"), ("law", "राजव्यवस्था"), ("economy", "अर्थव्यवस्था"), ("report", "रिपोर्ट-सूचकांक"), ("intl", "अंतरराष्ट्रीय संबंध"),
+            ("science", "विज्ञान-तकनीक"), ("env", "पर्यावरण"), ("defence", "रक्षा"), ("awards", "पुरस्कार-नियुक्ति"), ("rail", "रेलवे-परिवहन"), ("rajasthan", "राजस्थान विशेष")]
 
 
 def _rx(words):
@@ -105,11 +115,18 @@ def exams_for(category: str, score: int, groups: set) -> list[str]:
         out.add("UPSC")
         if score >= 4:
             out.add("RPSC")
-        if groups & {"awards", "science", "intl", "defence", "report"}:
+        if groups & {"awards", "science", "intl", "defence", "report", "static", "env"}:
             out |= {"SSC", "RRB"}
         if "rail" in groups:
             out.add("RRB")
     return [e for e in EXAMS if e in out]
+
+
+def topic_for(category: str, groups: set) -> str:
+    for g, t in TOPIC_OF:
+        if g in groups and g != "rajasthan":
+            return t
+    return "राजस्थान विशेष" if category == "rajasthan" else "अन्य"
 
 
 def tokens(text: str) -> set:
@@ -143,17 +160,27 @@ def summarize(title: str, desc: str, max_words: int) -> str:
 
 
 # ---------------- Gemini ----------------
-PROMPT_HEAD = """तुम "श्री जी लाइब्रेरी" के RPSC, RSSB, UPSC, SSC और RRB करंट-अफेयर्स संपादक हो। नीचे दिए स्रोतों में से केवल परीक्षा-उपयोगी खबरें चुनो और स्पष्ट हिंदी में लिखो।
+PROMPT_HEAD = """तुम "श्री जी लाइब्रेरी" के RPSC, RSSB, UPSC, SSC और RRB के करंट-अफेयर्स संपादक हो। तुम्हें खबरें नहीं, परीक्षा के लिए "करंट अफेयर्स नोट्स" बनाने हैं।
 
-नियम:
-- लक्ष्य (अधिकतम): national 15, rajasthan 10, international 5। योग्य खबरें कम हों तो कम रखो। कुछ भी गढ़ो मत।
-- केवल स्रोत में दिए तथ्य, तारीख, आँकड़े और नाम लिखो। जो स्रोत में नहीं है वह मत जोड़ो।
-- सामान्य भाषण, दौरे, औपचारिक मुलाकात, सेलिब्रिटी, अपराध/दुर्घटना और रोज़मर्रा की हल्की खबरें छोड़ दो। नीति, कानून, अर्थव्यवस्था, रिपोर्ट/सूचकांक, समझौते, विज्ञान, पर्यावरण, रक्षा, पुरस्कार/नियुक्ति, खेल उपलब्धि, रेलवे और राजस्थान की योजनाओं को प्राथमिकता दो।
+करंट अफेयर्स नोट क्या है:
+- खबर में कौन क्या बोला, राजनीतिक बयानबाज़ी, आरोप-प्रत्यारोप, विरोध-प्रदर्शन, अपराध/दुर्घटना, राय/विश्लेषण नहीं होता।
+- नोट में केवल परीक्षा में पूछे जा सकने वाले तथ्य होते हैं: क्या हुआ, कौन/किस संस्था-मंत्रालय ने, कहाँ, कब, कितना (संख्या/राशि/रैंक), योजना का उद्देश्य और लाभार्थी, नियुक्ति (किसे, किस पद पर), पुरस्कार (किसे, किस क्षेत्र में), रिपोर्ट/सूचकांक (किसने जारी किया, भारत/राजस्थान की स्थिति), सम्मेलन/समझौता (कहाँ, किसके बीच, विषय), खेल (विजेता/मेजबान), विज्ञान मिशन, रक्षा अभ्यास, रेलवे परियोजना, राजस्थान की योजना/परियोजना/पुरस्कार/जीआई टैग/मेले आदि।
+
+चयन:
+- जिस खबर में परीक्षा-योग्य ठोस तथ्य न हो, उसे छोड़ दो।
+- लक्ष्य (अधिकतम): national 15, rajasthan 10, international 5। राजस्थान की श्रेणी की योग्य खबरें दी गई हैं तो उनमें से कोटा ज़रूर भरो। योग्य खबरें कम हों तो कम रखो; कुछ भी गढ़ो मत।
+- SSC और RRB के लिए नियुक्ति, पुरस्कार, खेल, सम्मेलन/समझौते, रक्षा अभ्यास, रेलवे, विज्ञान मिशन, रिपोर्ट/रैंक, महत्वपूर्ण दिवस और उद्घाटन वाली खबरें उपलब्ध हों तो ज़रूर शामिल करो।
 - एक ही घटना की duplicate खबर केवल एक बार लो।
-- headline: संक्षिप्त हिंदी (अंग्रेज़ी स्रोत हो तो अनुवाद करो, नाम और संस्थाएँ सही लिखो)। summary: 40 से 65 शब्द की हिंदी, 2-3 वाक्य: क्या हुआ, किससे/कहाँ संबंधित, मुख्य संख्या/तारीख/प्रभाव। URL मत लिखो।
-- exams: UPSC, RPSC, RSSB, SSC, RRB में से जो लागू हों। राजस्थान की खबर: RPSC, RSSB। राष्ट्रीय/अंतरराष्ट्रीय नीति, अर्थव्यवस्था, राजव्यवस्था: UPSC (और RPSC)। पुरस्कार, नियुक्ति, खेल, विज्ञान, सम्मेलन/समझौते, रक्षा अभ्यास, रिपोर्ट/सूचकांक: SSC और RRB। रेलवे से जुड़ी खबर: RRB।
-- source_id ज्यों-का-त्यों रखो। priority 1 (सबसे ज़रूरी) से 100 तक।
-- केवल valid JSON लौटाओ, markdown नहीं: {"items":[{"source_id":"S001","headline":"...","summary":"...","exams":["UPSC"],"priority":1}]}
+
+हर नोट:
+- केवल स्रोत में दिए तथ्य, तारीख, आँकड़े और नाम लिखो। जो स्रोत में नहीं है वह मत जोड़ो।
+- headline: संक्षिप्त हिंदी (अंग्रेज़ी स्रोत हो तो अनुवाद करो; नाम और संस्थाएँ सही लिखो)।
+- summary: 25 से 55 शब्द, 2-3 छोटे वाक्य, केवल तथ्य।
+- key_points: 3 से 4 छोटे बिंदु "शीर्षक: तथ्य" रूप में (जैसे "कहाँ: ब्रुसेल्स", "किसके बीच: भारत-EU", "उद्देश्य: ..."), हर बिंदु 90 अक्षर तक।
+- topic: इनमें से एक: राजव्यवस्था, अर्थव्यवस्था, अंतरराष्ट्रीय संबंध, विज्ञान-तकनीक, पर्यावरण, रक्षा, खेल, पुरस्कार-नियुक्ति, रिपोर्ट-सूचकांक, रेलवे-परिवहन, योजना, राजस्थान विशेष, अन्य।
+- exams: UPSC, RPSC, RSSB, SSC, RRB में से जो लागू हों। राजस्थान की खबर: RPSC, RSSB। राष्ट्रीय/अंतरराष्ट्रीय नीति, अर्थव्यवस्था, राजव्यवस्था: UPSC (और RPSC)। तथ्य-आधारित खबरें (नियुक्ति, पुरस्कार, खेल, सम्मेलन, रक्षा, विज्ञान, रेलवे, रैंक): SSC और RRB भी।
+- URL मत लिखो। source_id ज्यों-का-त्यों रखो। priority 1 (सबसे ज़रूरी) से 100।
+- केवल valid JSON लौटाओ, markdown नहीं: {"items":[{"source_id":"S001","headline":"...","summary":"...","key_points":["कहाँ: ...","किसके बीच: ..."],"topic":"अंतरराष्ट्रीय संबंध","exams":["UPSC","SSC"],"priority":1}]}
 
 स्रोत खबरें:
 """
@@ -163,10 +190,10 @@ def call_gemini(prompt: str, key: str) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(MODEL, safe='')}:generateContent"
     body = json.dumps({
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 20000},
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 24000},
     }, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(url, data=body, method="POST", headers={
-        "Content-Type": "application/json", "x-goog-api-key": key, "User-Agent": "ShriShyamLibrary-CurrentAffairsBot/2.0"})
+        "Content-Type": "application/json", "x-goog-api-key": key, "User-Agent": "ShriShyamLibrary-CurrentAffairsBot/3.0"})
     try:
         with urllib.request.urlopen(req, timeout=180) as resp:
             data = json.loads(resp.read().decode("utf-8", "replace"))
@@ -185,12 +212,12 @@ def clean(value: object) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
-def make_row(item: dict, headline: str, summary: str, exams: list, priority: int, edition: dt.date, now: dt.datetime) -> dict:
+def make_row(item, headline, summary, exams, priority, edition, now, topic="अन्य", key_points=None) -> dict:
     return {
         "edition_date": edition.isoformat(), "event_date": item["event_date"], "category": item["category"],
         "headline": headline[:200], "one_liner": summary[:690], "source_name": item["source_name"][:100],
         "source_url": item["source_url"], "quiz_questions": [], "priority": priority, "status": "published",
-        "published_at": now.isoformat(), "exams": exams,
+        "published_at": now.isoformat(), "exams": exams, "topic": topic, "key_points": key_points or [],
     }
 
 
@@ -198,7 +225,7 @@ def ai_rows(pool: list[dict], key: str, edition: dt.date, now: dt.datetime) -> l
     for i, it in enumerate(pool, start=1):
         it["source_id"] = f"S{i:03d}"
     compact = [{"source_id": it["source_id"], "category": it["category"], "source_name": it["source_name"],
-                "title": it["source_title"][:300], "description": it["source_description"][:700]} for it in pool]
+                "title": it["source_title"][:300], "description": it["source_description"][:800]} for it in pool]
     data = call_gemini(PROMPT_HEAD + json.dumps(compact, ensure_ascii=False), key)
     items = data.get("items", []) if isinstance(data, dict) else []
     allowed = {it["source_id"]: it for it in pool}
@@ -215,28 +242,35 @@ def ai_rows(pool: list[dict], key: str, edition: dt.date, now: dt.datetime) -> l
         if counts[cat] >= TARGETS[cat]:
             continue
         headline, summary = clean(story.get("headline")), clean(story.get("summary"))
-        if not (8 <= len(headline) <= 180 and 20 <= len(summary.split()) <= 95):
+        if not (8 <= len(headline) <= 180 and 15 <= len(summary.split()) <= 95):
             log(f"WARN length check failed for {sid}; ignored")
             continue
         score, groups = score_item(it)
-        tagged = [e for e in (story.get("exams") or []) if e in EXAMS]
-        exams = [e for e in EXAMS if e in tagged] or exams_for(cat, score, groups)
+        tagged = {e for e in (story.get("exams") or []) if e in EXAMS}
+        exams = [e for e in EXAMS if e in tagged | set(exams_for(cat, score, groups))]  # union: SSC/RRB never silently dropped
+        topic = story.get("topic") if story.get("topic") in TOPICS else topic_for(cat, groups)
+        kp_raw = story.get("key_points") if isinstance(story.get("key_points"), list) else []
+        kp = [clean(x)[:120] for x in kp_raw if isinstance(x, str) and clean(x)][:5]
         try:
             pr = max(1, min(100, int(story.get("priority", 50))))
         except (TypeError, ValueError):
             pr = 50
-        rows.append(make_row(it, headline, summary, exams, pr, edition, now))
+        rows.append(make_row(it, headline, summary, exams, pr, edition, now, topic, kp))
         seen.add(sid); counts[cat] += 1
     log("Gemini rows: " + ", ".join(f"{c}={counts[c]}/{TARGETS[c]}" for c in TARGETS))
     return rows
 
 
-def fallback_rows(pool: list[dict], edition: dt.date, now: dt.datetime) -> list[dict]:
+def fallback_rows(pool: list[dict], edition: dt.date, now: dt.datetime, only: str | None = None, limit: int | None = None, skip_urls: set | None = None) -> list[dict]:
     rows = []
+    skip_urls = skip_urls or set()
     for cat, target in TARGETS.items():
+        if only and cat != only:
+            continue
+        cap = limit if limit is not None else target
         picked = 0
-        for it in [x for x in pool if x["category"] == cat]:  # pool is already score-sorted
-            if picked >= target:
+        for it in [x for x in pool if x["category"] == cat and x["source_url"] not in skip_urls]:
+            if picked >= cap:
                 break
             gov = any(h in it["source_name"] for h in GOV_HINTS)
             summary = summarize(it["source_title"], it["source_description"], 70 if gov else 50)
@@ -244,22 +278,16 @@ def fallback_rows(pool: list[dict], edition: dt.date, now: dt.datetime) -> list[
             if not summary or len(title) < 8:
                 continue
             score, groups = score_item(it)
-            rows.append(make_row(it, title, summary, exams_for(cat, score, groups), len(rows) + 1, edition, now))
+            rows.append(make_row(it, title, summary, exams_for(cat, score, groups), len(rows) + 1, edition, now, topic_for(cat, groups), []))
             picked += 1
-        log(f"Fallback (no AI) {cat}: {picked}/{target}")
+        log(f"Fallback (no AI) {cat}: {picked}/{cap}")
     return rows
 
 
 def build_pool(candidates: list[dict]) -> list[dict]:
     pool = []
     for cat, size in POOL.items():
-        scored = []
-        for it in candidates:
-            if it["category"] != cat:
-                continue
-            s, _ = score_item(it)
-            scored.append((s, it))
-        scored.sort(key=lambda x: -x[0])
+        scored = sorted(((score_item(it)[0], it) for it in candidates if it["category"] == cat), key=lambda x: -x[0])
         kept, seen_titles = [], []
         for s, it in scored:
             if s < 2 or len(kept) >= size:
@@ -271,6 +299,29 @@ def build_pool(candidates: list[dict]) -> list[dict]:
         log(f"Pool {cat}: {len(kept)} of {len(scored)} candidates")
         pool += kept
     return pool
+
+
+def collect(target: dt.date) -> list[dict]:
+    cands: list[dict] = []
+    for feed in FEEDS + EXTRA_FEEDS:
+        try:
+            payload = http_get(feed["url"])
+            days = [target - dt.timedelta(days=i) for i in range(3)] if feed["category"] == "rajasthan" else [target]
+            n = 0
+            for d in days:
+                got = parse_feed(payload, feed, d)
+                cands += got; n += len(got)
+            log(f"Feed {feed['name']}: {n}")
+        except Exception as exc:  # noqa: BLE001
+            log(f"WARN feed failed {feed['name']}: {exc}")
+    for d in (target, target - dt.timedelta(days=1)):
+        try:
+            got = fetch_dipr(d)
+            cands += got
+            log(f"DIPR Rajasthan {d}: {len(got)}")
+        except Exception as exc:  # noqa: BLE001
+            log(f"WARN DIPR failed {d}: {exc}")
+    return cands
 
 
 def main() -> int:
@@ -285,24 +336,14 @@ def main() -> int:
     target = edition - dt.timedelta(days=1)
     log(f"Edition {edition} | news date {target} | model {MODEL} | gemini key {'yes' if gem_key else 'NO'}")
 
-    candidates: list[dict] = []
-    for feed in FEEDS + EXTRA_FEEDS:
-        try:
-            got = parse_feed(http_get(feed["url"]), feed, target)
-            candidates += got
-            log(f"Feed {feed['name']}: {len(got)}")
-        except Exception as exc:  # noqa: BLE001
-            log(f"WARN feed failed {feed['name']}: {exc}")
-    dipr = fetch_dipr(target)
-    candidates += dipr
-    log(f"DIPR Rajasthan: {len(dipr)}")
-
     uniq, seen = [], set()
-    for it in candidates:
+    for it in collect(target):
         if it["source_url"] not in seen:
             seen.add(it["source_url"]); uniq.append(it)
+    log("Candidates by category: " + ", ".join(f"{c}={sum(1 for i in uniq if i['category'] == c)}" for c in TARGETS))
 
-    q = urllib.parse.urlencode({"edition_date": f"eq.{edition.isoformat()}", "select": "source_url"})
+    since = (edition - dt.timedelta(days=7)).isoformat()
+    q = urllib.parse.urlencode({"edition_date": f"gte.{since}", "select": "source_url"})
     status, body = rest_request(f"{sb_url}/rest/v1/current_affairs?{q}", sb_key)
     if status < 200 or status >= 300:
         log(f"ERROR Supabase check failed: HTTP {status} {body[:400]}")
@@ -312,7 +353,7 @@ def main() -> int:
 
     pool = build_pool(uniq)
     if not pool:
-        log("No relevant source items found for yesterday. Nothing published (nothing is invented).")
+        log("No relevant source items found. Nothing published (nothing is invented).")
         return 0
 
     rows: list[dict] = []
@@ -322,8 +363,14 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             log(f"WARN Gemini failed: {exc}")
     if len(rows) < 8:
-        log("Using rule-based fallback (no AI) summaries.")
+        log("Using rule-based fallback (no AI) notes.")
         rows = fallback_rows(pool, edition, now)
+    else:
+        raj = sum(1 for r in rows if r["category"] == "rajasthan")
+        if raj < 5:
+            extra = fallback_rows(pool, edition, now, only="rajasthan", limit=5 - raj, skip_urls={r["source_url"] for r in rows})
+            log(f"Rajasthan top-up (no AI): +{len(extra)}")
+            rows += extra
     if not rows:
         log("Nothing valid to publish.")
         return 0
@@ -331,9 +378,10 @@ def main() -> int:
     endpoint = f"{sb_url}/rest/v1/current_affairs?on_conflict=edition_date%2Ccategory%2Cheadline%2Csource_url"
     status, body = rest_request(endpoint, sb_key, method="POST", payload=rows, prefer="resolution=merge-duplicates,return=representation")
     if status < 200 or status >= 300:
-        log(f"ERROR Supabase publish failed: HTTP {status} {body[:800]}  (exams column ki SQL run ki hai?)")
+        log(f"ERROR Supabase publish failed: HTTP {status} {body[:800]}  (0008 SQL run ki hai?)")
         return 5
-    log(f"SUCCESS: {len(rows)} stories published for {edition}. " + ", ".join(f"{c}={sum(1 for r in rows if r['category'] == c)}" for c in TARGETS))
+    log(f"SUCCESS: {len(rows)} notes published for {edition}. " + ", ".join(f"{c}={sum(1 for r in rows if r['category'] == c)}" for c in TARGETS)
+        + " | exams: " + ", ".join(f"{e}={sum(1 for r in rows if e in r['exams'])}" for e in EXAMS))
     return 0
 
 

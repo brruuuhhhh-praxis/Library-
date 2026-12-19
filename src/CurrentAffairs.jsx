@@ -25,7 +25,8 @@ export default function CurrentAffairs() {
     let alive = true;
     const run = (cols) => supabase.from('current_affairs').select(cols).eq('status', 'published')
       .order('edition_date', { ascending: false }).order('priority', { ascending: true }).limit(500);
-    run(BASE_COLS + ',exams')
+    run(BASE_COLS + ',exams,topic,key_points')
+      .then((res) => (res.error ? run(BASE_COLS + ',exams') : res))
       .then((res) => (res.error ? run(BASE_COLS) : res))
       .then(({ data, error: err }) => {
         if (!alive) return;
@@ -47,7 +48,7 @@ export default function CurrentAffairs() {
     <main className="ca2">
       <section className="ca2-head">
         <h1>रोज़ की समसामयिकी</h1>
-        <p>UPSC, RPSC, RSSB, SSC और RRB की तैयारी के लिए हर दिन की ज़रूरी खबरें, छोटे सारांश और स्रोत के लिंक के साथ।</p>
+        <p>UPSC, RPSC, RSSB, SSC और RRB के लिए परीक्षा-उपयोगी करंट अफेयर्स नोट्स: सिर्फ ज़रूरी तथ्य, याद रखने वाले बिंदु और स्रोत का लिंक।</p>
       </section>
 
       {rows === null && <p className="ca2-note">समसामयिकी लोड हो रही है…</p>}
@@ -70,9 +71,14 @@ export default function CurrentAffairs() {
         <div className="ca2-list">
           {list.map((r) => (
             <article className="ca2-card" key={r.id}>
-              <span className="ca2-tag">{LABEL[r.category]}</span>
+              <p style={{ margin: 0 }}><span className="ca2-tag" style={{ marginRight: 6 }}>{LABEL[r.category]}</span>{r.topic && <span className="ca2-tag">{r.topic}</span>}</p>
               <h3>{r.headline}</h3>
               <p>{r.one_liner}</p>
+              {r.key_points && r.key_points.length > 0 && (
+                <ul style={{ margin: '8px 0', paddingLeft: 18 }}>
+                  {r.key_points.map((k, i) => <li key={i}>{k}</li>)}
+                </ul>
+              )}
               <p>{examsOf(r).map((e) => <span className="ca2-tag" key={e} style={{ marginRight: 6 }}>{e}</span>)}</p>
               <a href={r.source_url} target="_blank" rel="noopener noreferrer">{r.source_name} <ArrowUpRight size={15} /></a>
             </article>
