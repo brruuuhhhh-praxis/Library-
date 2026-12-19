@@ -18,7 +18,7 @@ from publish_current_affairs import FEEDS, IST, fetch_dipr, http_get, log, parse
 
 MODEL = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
 EXAMS = ["UPSC", "RPSC", "RSSB", "SSC", "RRB"]
-TARGETS = {"national": 15, "rajasthan": 10, "international": 5}
+TARGETS = {"national": 7, "rajasthan": 5, "international": 3}
 POOL = {"national": 45, "rajasthan": 40, "international": 20}
 TOPICS = ["राजव्यवस्था", "अर्थव्यवस्था", "अंतरराष्ट्रीय संबंध", "विज्ञान-तकनीक", "पर्यावरण", "रक्षा", "खेल",
           "पुरस्कार-नियुक्ति", "रिपोर्ट-सूचकांक", "रेलवे-परिवहन", "योजना", "राजस्थान विशेष", "अन्य"]
@@ -160,27 +160,24 @@ def summarize(title: str, desc: str, max_words: int) -> str:
 
 
 # ---------------- Gemini ----------------
-PROMPT_HEAD = """तुम "श्री जी लाइब्रेरी" के RPSC, RSSB, UPSC, SSC और RRB के करंट-अफेयर्स संपादक हो। तुम्हें खबरें नहीं, परीक्षा के लिए "करंट अफेयर्स नोट्स" बनाने हैं।
+PROMPT_HEAD = """तुम "श्री जी लाइब्रेरी" के RPSC, RSSB, UPSC, SSC और RRB के विद्यार्थियों के लिए करंट अफेयर्स छाँटने वाले सख़्त संपादक हो। विद्यार्थियों की शिकायत है कि उन्हें खबरें दी जा रही हैं और समय बर्बाद होता है। इसलिए: कम, लेकिन केवल वही जो परीक्षा में पूछा जा सकता है।
 
-करंट अफेयर्स नोट क्या है:
-- खबर में कौन क्या बोला, राजनीतिक बयानबाज़ी, आरोप-प्रत्यारोप, विरोध-प्रदर्शन, अपराध/दुर्घटना, राय/विश्लेषण नहीं होता।
-- नोट में केवल परीक्षा में पूछे जा सकने वाले तथ्य होते हैं: क्या हुआ, कौन/किस संस्था-मंत्रालय ने, कहाँ, कब, कितना (संख्या/राशि/रैंक), योजना का उद्देश्य और लाभार्थी, नियुक्ति (किसे, किस पद पर), पुरस्कार (किसे, किस क्षेत्र में), रिपोर्ट/सूचकांक (किसने जारी किया, भारत/राजस्थान की स्थिति), सम्मेलन/समझौता (कहाँ, किसके बीच, विषय), खेल (विजेता/मेजबान), विज्ञान मिशन, रक्षा अभ्यास, रेलवे परियोजना, राजस्थान की योजना/परियोजना/पुरस्कार/जीआई टैग/मेले आदि।
-
-चयन:
-- जिस खबर में परीक्षा-योग्य ठोस तथ्य न हो, उसे छोड़ दो।
-- लक्ष्य (अधिकतम): national 15, rajasthan 10, international 5। राजस्थान की श्रेणी की योग्य खबरें दी गई हैं तो उनमें से कोटा ज़रूर भरो। योग्य खबरें कम हों तो कम रखो; कुछ भी गढ़ो मत।
-- SSC और RRB के लिए नियुक्ति, पुरस्कार, खेल, सम्मेलन/समझौते, रक्षा अभ्यास, रेलवे, विज्ञान मिशन, रिपोर्ट/रैंक, महत्वपूर्ण दिवस और उद्घाटन वाली खबरें उपलब्ध हों तो ज़रूर शामिल करो।
+कठोर छँटाई:
+- हर खबर को importance (1 से 5) दो: 5 = लगभग पक्का परीक्षा-प्रश्न, 4 = अच्छी संभावना, 3 या कम = सामान्य खबर। केवल importance 4 या 5 वाली खबरें लौटाओ। संदेह हो तो छोड़ दो।
+- अधिकतम: national 7, international 3, rajasthan 5। संख्या पूरी करने के लिए कमज़ोर खबर कभी मत लो; योग्य खबरें कम हों तो कम रखो, शून्य भी चलेगा।
+- लो: केंद्र/राज्य सरकार के नए निर्णय और योजनाएँ (नाम, मंत्रालय, लाभार्थी), कानून/संशोधन, महत्वपूर्ण न्यायालय के फैसले, RBI/अर्थव्यवस्था के निर्णय और आँकड़े, रिपोर्ट/सूचकांक (किसने जारी किया, भारत/राजस्थान की रैंक), भारत से जुड़े अंतरराष्ट्रीय समझौते/सम्मेलन, UN/WHO/IMF आदि के निर्णय, विज्ञान/अंतरिक्ष/रक्षा की उपलब्धियाँ, संवैधानिक या महत्वपूर्ण पदों पर नियुक्तियाँ, राष्ट्रीय-अंतरराष्ट्रीय पुरस्कार, बड़े खेल आयोजन के विजेता/मेजबान, महत्वपूर्ण दिवस, रेलवे की बड़ी परियोजनाएँ, राजस्थान की योजनाएँ/नीतियाँ/बजट/नियुक्तियाँ/पुरस्कार/जीआई टैग/बड़ी परियोजनाएँ।
+- छोड़ो: बयानबाज़ी, राजनीति, आरोप-प्रत्यारोप, रैली/दौरा/मुलाकात, अपराध/दुर्घटना, स्थानीय या शहर की खबर, सेलिब्रिटी, रोज़ की रूटीन खबर, राय/विश्लेषण, और वह हर खबर जिसमें याद रखने लायक ठोस तथ्य न हो।
 - एक ही घटना की duplicate खबर केवल एक बार लो।
 
-हर नोट:
-- केवल स्रोत में दिए तथ्य, तारीख, आँकड़े और नाम लिखो। जो स्रोत में नहीं है वह मत जोड़ो।
+हर नोट छोटा और तेज़ पढ़ने लायक हो:
+- केवल स्रोत में दिए तथ्य, तारीख, आँकड़े और नाम लिखो। अनुमान या अपनी जानकारी मत जोड़ो।
 - headline: संक्षिप्त हिंदी (अंग्रेज़ी स्रोत हो तो अनुवाद करो; नाम और संस्थाएँ सही लिखो)।
-- summary: 25 से 55 शब्द, 2-3 छोटे वाक्य, केवल तथ्य।
-- key_points: 3 से 4 छोटे बिंदु "शीर्षक: तथ्य" रूप में (जैसे "कहाँ: ब्रुसेल्स", "किसके बीच: भारत-EU", "उद्देश्य: ..."), हर बिंदु 90 अक्षर तक।
+- summary: 15 से 35 शब्द, 1-2 वाक्य।
+- key_points: 2 से 4 बिंदु "शीर्षक: तथ्य" रूप में, हर बिंदु 70 अक्षर तक (जैसे "योजना: ...", "मंत्रालय: ...", "लाभार्थी: ...", "कहाँ: ...", "रैंक: ...", "किसे: ...")।
 - topic: इनमें से एक: राजव्यवस्था, अर्थव्यवस्था, अंतरराष्ट्रीय संबंध, विज्ञान-तकनीक, पर्यावरण, रक्षा, खेल, पुरस्कार-नियुक्ति, रिपोर्ट-सूचकांक, रेलवे-परिवहन, योजना, राजस्थान विशेष, अन्य।
 - exams: UPSC, RPSC, RSSB, SSC, RRB में से जो लागू हों। राजस्थान की खबर: RPSC, RSSB। राष्ट्रीय/अंतरराष्ट्रीय नीति, अर्थव्यवस्था, राजव्यवस्था: UPSC (और RPSC)। तथ्य-आधारित खबरें (नियुक्ति, पुरस्कार, खेल, सम्मेलन, रक्षा, विज्ञान, रेलवे, रैंक): SSC और RRB भी।
-- URL मत लिखो। source_id ज्यों-का-त्यों रखो। priority 1 (सबसे ज़रूरी) से 100।
-- केवल valid JSON लौटाओ, markdown नहीं: {"items":[{"source_id":"S001","headline":"...","summary":"...","key_points":["कहाँ: ...","किसके बीच: ..."],"topic":"अंतरराष्ट्रीय संबंध","exams":["UPSC","SSC"],"priority":1}]}
+- URL मत लिखो। source_id ज्यों-का-त्यों रखो।
+- केवल valid JSON लौटाओ, markdown नहीं: {"items":[{"source_id":"S001","importance":5,"headline":"...","summary":"...","key_points":["योजना: ...","लाभार्थी: ..."],"topic":"योजना","exams":["UPSC","SSC"]}]}
 
 स्रोत खबरें:
 """
@@ -229,11 +226,21 @@ def ai_rows(pool: list[dict], key: str, edition: dt.date, now: dt.datetime) -> l
     data = call_gemini(PROMPT_HEAD + json.dumps(compact, ensure_ascii=False), key)
     items = data.get("items", []) if isinstance(data, dict) else []
     allowed = {it["source_id"]: it for it in pool}
-    counts = {c: 0 for c in TARGETS}
-    seen, rows = set(), []
+    ranked = []
     for story in items:
         if not isinstance(story, dict):
             continue
+        try:
+            imp = int(story.get("importance", 0))
+        except (TypeError, ValueError):
+            imp = 0
+        if imp < 4:
+            continue
+        ranked.append((-imp, story))
+    ranked.sort(key=lambda x: x[0])  # most important first (stable)
+    counts = {c: 0 for c in TARGETS}
+    seen, rows = set(), []
+    for _, story in ranked:
         sid = story.get("source_id")
         if sid not in allowed or sid in seen:
             continue
@@ -242,22 +249,18 @@ def ai_rows(pool: list[dict], key: str, edition: dt.date, now: dt.datetime) -> l
         if counts[cat] >= TARGETS[cat]:
             continue
         headline, summary = clean(story.get("headline")), clean(story.get("summary"))
-        if not (8 <= len(headline) <= 180 and 15 <= len(summary.split()) <= 95):
+        if not (8 <= len(headline) <= 180 and 8 <= len(summary.split()) <= 60):
             log(f"WARN length check failed for {sid}; ignored")
             continue
         score, groups = score_item(it)
         tagged = {e for e in (story.get("exams") or []) if e in EXAMS}
-        exams = [e for e in EXAMS if e in tagged | set(exams_for(cat, score, groups))]  # union: SSC/RRB never silently dropped
+        exams = [e for e in EXAMS if e in tagged | set(exams_for(cat, score, groups))]
         topic = story.get("topic") if story.get("topic") in TOPICS else topic_for(cat, groups)
         kp_raw = story.get("key_points") if isinstance(story.get("key_points"), list) else []
-        kp = [clean(x)[:120] for x in kp_raw if isinstance(x, str) and clean(x)][:5]
-        try:
-            pr = max(1, min(100, int(story.get("priority", 50))))
-        except (TypeError, ValueError):
-            pr = 50
-        rows.append(make_row(it, headline, summary, exams, pr, edition, now, topic, kp))
+        kp = [clean(x)[:90] for x in kp_raw if isinstance(x, str) and clean(x)][:4]
+        rows.append(make_row(it, headline, summary, exams, len(rows) + 1, edition, now, topic, kp))
         seen.add(sid); counts[cat] += 1
-    log("Gemini rows: " + ", ".join(f"{c}={counts[c]}/{TARGETS[c]}" for c in TARGETS))
+    log(f"Gemini returned {len(items)} items; kept importance>=4: " + ", ".join(f"{c}={counts[c]}/{TARGETS[c]}" for c in TARGETS))
     return rows
 
 
@@ -290,7 +293,7 @@ def build_pool(candidates: list[dict]) -> list[dict]:
         scored = sorted(((score_item(it)[0], it) for it in candidates if it["category"] == cat), key=lambda x: -x[0])
         kept, seen_titles = [], []
         for s, it in scored:
-            if s < 2 or len(kept) >= size:
+            if s < (3 if cat == "rajasthan" else 4) or len(kept) >= size:
                 continue
             tk = tokens(it["source_title"])
             if any(similar(tk, t) for t in seen_titles):
@@ -362,13 +365,13 @@ def main() -> int:
             rows = ai_rows(pool, gem_key, edition, now)
         except Exception as exc:  # noqa: BLE001
             log(f"WARN Gemini failed: {exc}")
-    if len(rows) < 8:
+    if len(rows) < 4:
         log("Using rule-based fallback (no AI) notes.")
         rows = fallback_rows(pool, edition, now)
     else:
         raj = sum(1 for r in rows if r["category"] == "rajasthan")
-        if raj < 5:
-            extra = fallback_rows(pool, edition, now, only="rajasthan", limit=5 - raj, skip_urls={r["source_url"] for r in rows})
+        if raj < 3:
+            extra = fallback_rows(pool, edition, now, only="rajasthan", limit=3 - raj, skip_urls={r["source_url"] for r in rows})
             log(f"Rajasthan top-up (no AI): +{len(extra)}")
             rows += extra
     if not rows:
