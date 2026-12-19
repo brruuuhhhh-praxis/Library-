@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { supabase } from './lib/supabase.js';
 import { getISTDate } from './lib/dateUtils.js';
 import AdminPayments from './AdminPayments.jsx';
+import { approvalLink } from './whatsappMsg.js';
 import './admin-seat.css';
 
 const ID_TYPES = ['Aadhaar Card', 'Voter ID', 'PAN Card', 'Driving Licence', 'Other Government ID'];
@@ -64,6 +65,7 @@ export default function AdminSeatPanel({ seat, record, busy, onClose, onChanged,
         <button className="booking-submit" type="submit" disabled={saving || busy}>{saving ? 'सेव हो रहा है…' : record ? 'बदलाव सेव करें' : 'सदस्य जोड़ें'}</button>
         {record?.status === 'pending' && <><button type="button" className="booking-print" disabled={busy} onClick={() => onAction(record, 'confirm')}>✓ Accept (पेमेंट मिला)</button><button type="button" className="booking-print" disabled={busy} onClick={() => onAction(record, 'reject')}>✕ Reject</button></>}
         {record?.status === 'active' && <button type="button" className="booking-print" disabled={busy} onClick={() => onAction(record, 'cancel')}>Membership रद्द करें (सीट खाली)</button>}
+        {record?.status === 'active' && <a className="booking-print" href={approvalLink(record)} target="_blank" rel="noopener noreferrer">WhatsApp संदेश भेजें</a>}
         {!record && <button type="button" className="booking-print" disabled={busy} onClick={() => onToggleSeat(seat)}>{seat.status === 'available' ? 'सीट ब्लॉक करें' : 'सीट खाली करें'}</button>}
       </div>
     </form>

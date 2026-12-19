@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from './lib/supabase.js';
 import { LIBRARY_FEE } from './libraryConfig.js';
+import { approvalLink, regNoOf, validTill } from './whatsappMsg.js';
 import './admin-seat.css';
 
 export default function AdminAcceptDialog({ record, onClose, onDone }) {
@@ -9,6 +10,7 @@ export default function AdminAcceptDialog({ record, onClose, onDone }) {
   const [txn, setTxn] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [accepted, setAccepted] = useState(false);
 
   async function accept(e) {
     e.preventDefault(); setError('');
@@ -20,11 +22,21 @@ export default function AdminAcceptDialog({ record, onClose, onDone }) {
     });
     if (err) { setBusy(false); return setError(err.message); }
     try {
-      const registrationNo = `SS-${String(record.created_at || '').slice(0, 4)}-${String(record.id).replaceAll('-', '').slice(0, 8).toUpperCase()}`;
-      await supabase.functions.invoke('send-seat-confirmation', { body: { registration_id: record.id, registration_no: registrationNo } });
+      await supabase.functions.invoke('send-seat-confirmation', { body: { registration_id: record.id, registration_no: regNoOf(record) } });
     } catch (e2) { console.error(e2); }
-    setBusy(false); onDone();
+    setBusy(false); setAccepted(true);
   }
+
+  if (accepted) return <div className="accept-overlay" role="dialog" aria-modal="true">
+    <div className="accept-card">
+      <h3>✅ {record.full_name} स्वीकार हो गए</h3>
+      <p>अब सदस्य को WhatsApp पर मंजूरी का संदेश भेज दें। बटन दबाने पर संदेश तैयार खुलेगा, बस Send दबाना है।</p>
+      <div className="row">
+        <a className="booking-submit" href={approvalLink(record, { amount: Number(amount), till: validTill(record.joining_date) })} target="_blank" rel="noopener noreferrer">WhatsApp पर मंजूरी संदेश भेजें</a>
+        <button className="booking-print" type="button" onClick={onDone}>बंद करें</button>
+      </div>
+    </div>
+  </div>;
 
   return <div className="accept-overlay" role="dialog" aria-modal="true">
     <form className="accept-card" onSubmit={accept}>
