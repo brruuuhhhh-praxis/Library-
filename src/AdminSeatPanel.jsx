@@ -62,7 +62,7 @@ export default function AdminSeatPanel({ seat, record, busy, onClose, onChanged,
       {error && <div className="booking-error" role="alert">{error}</div>}
       <div className="seat-actions">
         <button className="booking-submit" type="submit" disabled={saving || busy}>{saving ? 'सेव हो रहा है…' : record ? 'बदलाव सेव करें' : 'सदस्य जोड़ें'}</button>
-        {record?.status === 'pending' && <><button type="button" className="booking-print" disabled={busy} onClick={() => onAction(record, 'confirm')}>✓ Confirm</button><button type="button" className="booking-print" disabled={busy} onClick={() => onAction(record, 'reject')}>✕ Reject</button></>}
+        {record?.status === 'pending' && <><button type="button" className="booking-print" disabled={busy} onClick={() => onAction(record, 'confirm')}>✓ Accept (पेमेंट मिला)</button><button type="button" className="booking-print" disabled={busy} onClick={() => onAction(record, 'reject')}>✕ Reject</button></>}
         {record?.status === 'active' && <button type="button" className="booking-print" disabled={busy} onClick={() => onAction(record, 'cancel')}>Membership रद्द करें (सीट खाली)</button>}
         {!record && <button type="button" className="booking-print" disabled={busy} onClick={() => onToggleSeat(seat)}>{seat.status === 'available' ? 'सीट ब्लॉक करें' : 'सीट खाली करें'}</button>}
       </div>

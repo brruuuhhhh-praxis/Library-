@@ -37,6 +37,16 @@ export default function AdminPayments({ record, onRefresh }) {
     if (err) return setError(err.message);
     setF(p => ({ ...p, utr: '', note: '' })); await load(); onRefresh();
   }
+  async function quickRenew() {
+    if (!window.confirm(`₹${LIBRARY_FEE} Cash मिला? 1 महीने का Renewal दर्ज होगा।`)) return;
+    setBusy(true); setError('');
+    const { error: err } = await supabase.rpc('admin_record_payment', {
+      p_registration_id: record.id, p_amount: LIBRARY_FEE, p_method: 'cash', p_utr: null, p_months: 1, p_note: 'renewal',
+    });
+    setBusy(false);
+    if (err) return setError(err.message);
+    await load(); onRefresh();
+  }
   const paidTill = rows.filter(r => r.status === 'verified' && r.period_end).map(r => r.period_end).sort().pop();
 
   return <div className="seat-payments">
@@ -46,6 +56,8 @@ export default function AdminPayments({ record, onRefresh }) {
       <span>{ST[r.status]}{r.utr ? ` · UTR ${r.utr}` : ''}{r.period_end ? ` · ${r.period_end} तक` : ''}</span>
       {r.status === 'submitted' && <span className="seat-actions"><button type="button" className="booking-print" disabled={busy} onClick={() => verify(r, true)}>✓ स्वीकार (1 महीना)</button><button type="button" className="booking-print" disabled={busy} onClick={() => verify(r, false)}>✕ अस्वीकार</button></span>}
     </div>)}</div>}
+    <div className="seat-actions"><button type="button" className="booking-submit" disabled={busy} onClick={quickRenew}>Renew 1 महीना · ₹{LIBRARY_FEE} Cash</button></div>
+    <p className="pay-hint">Online (QR) renewal हो तो नीचे तरीका UPI चुनकर Transaction ID लिखें।</p>
     <form onSubmit={add} className="pay-form">
       <div className="booking-fields">
         <label>राशि (₹)<input name="amount" type="number" min="1" value={f.amount} onChange={set} required /></label>
@@ -54,7 +66,7 @@ export default function AdminPayments({ record, onRefresh }) {
         <label>UTR (UPI हो तो)<input name="utr" value={f.utr} onChange={set} maxLength="30" /></label>
         <label className="booking-field-wide">नोट<input name="note" value={f.note} onChange={set} maxLength="200" /></label>
       </div>
-      <button className="booking-print" type="submit" disabled={busy}>पेमेंट दर्ज करें</button>
+      <button className="booking-print" type="submit" disabled={busy}>Renew / पेमेंट दर्ज करें</button>
     </form>
     {error && <div className="booking-error" role="alert">{error}</div>}
   </div>;

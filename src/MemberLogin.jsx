@@ -25,6 +25,7 @@ export default function MemberLogin({ onHome }) {
       supabase.rpc('member_payments', { p_mobile: m.mobile, p_reg_no: m.reg_no }),
     ]);
     const row = Array.isArray(rowRes.data) ? rowRes.data[0] : rowRes.data;
+    if (row && row.status !== 'active') { localStorage.removeItem(KEY); setMember(null); setPays([]); return; }
     if (row) { const next = { ...m, ...row }; localStorage.setItem(KEY, JSON.stringify(next)); setMember(next); }
     setPays(Array.isArray(payRes.data) ? payRes.data : []);
   }
@@ -39,6 +40,10 @@ export default function MemberLogin({ onHome }) {
       if (err) throw err;
       const row = Array.isArray(data) ? data[0] : data;
       if (!row) { setError('मोबाइल नंबर या Registration Number गलत है। फॉर्म / ID Card पर लिखा नंबर देखें।'); return; }
+      if (row.status !== 'active') {
+        setError(row.status === 'pending' ? 'आपका रजिस्ट्रेशन अभी एडमिन की मंजूरी का इंतज़ार कर रहा है। मंजूरी के बाद लॉगिन हो पाएगा।' : 'यह सदस्यता सक्रिय नहीं है। कृपया लाइब्रेरी से संपर्क करें।');
+        return;
+      }
       const m = { ...row, reg_no: regNo.trim().toUpperCase(), mobile: mobile.trim() };
       localStorage.setItem(KEY, JSON.stringify(m)); setMember(m);
     } catch { setError('लॉगिन नहीं हो पाया। इंटरनेट जाँचकर फिर प्रयास करें।'); }
@@ -60,7 +65,7 @@ export default function MemberLogin({ onHome }) {
         <div><span>जॉइनिंग</span><b>{member.joining_date || '—'}</b></div>
         <div><span>फीस जमा है</span><b>{paidTill ? `${paidTill} तक` : 'भुगतान बाकी'}</b></div>
       </div>
-      {member.mobile ? <PayBox mobile={member.mobile} regNo={member.reg_no} onDone={() => refresh(member)} /> : <p>भुगतान के लिए एक बार लॉगआउट करके फिर लॉगिन करें।</p>}
+      <p className="pay-hint">फीस का नवीनीकरण (Renew) लाइब्रेरी एडमिन करेंगे। फीस की तारीख खत्म होने से पहले लाइब्रेरी में Cash या QR से भुगतान करें।</p>
       {pays.length > 0 && <div className="pay-history"><h3>भुगतान इतिहास</h3>{pays.map((p, i) => <div key={i}><span>{new Date(p.created_at).toLocaleDateString('en-IN')}</span><b>₹{p.amount}</b><span>{PAY[p.status] || p.status}{p.period_end ? ` · ${p.period_end} तक` : ''}</span></div>)}</div>}
       <div className="booking-actions">
         <a className="booking-submit" href="#/reviews">रिव्यू / फीडबैक लिखें</a>
