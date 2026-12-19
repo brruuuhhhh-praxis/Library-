@@ -5,6 +5,7 @@ import { getISTDate } from './lib/dateUtils.js';
 import './Booking.css';
 import { LIBRARY_NAME, LIBRARY_NAME_EN, LIBRARY_TAGLINE, REGISTRATION_EXTRA_FIELDS } from './libraryConfig.js';
 import LibraryBrand from './LibraryBrand.jsx';
+import PayBox from './PayBox.jsx';
 import './print-form.css';
 
 const blankForm = { full_name:'', father_name:'', date_of_birth:'', mobile:'', alternate_mobile:'', address:'', emergency_contact:'', id_type:'Aadhaar Card', joining_date:getISTDate(), seat_no:'' };
@@ -128,6 +129,7 @@ export default function Registration({ onHome, onAdmin }) {
       {form.seat_no && <p className="booking-selected-seat">चुनी गई सीट: <strong>#{form.seat_no}</strong></p>}
       {error && <div className="booking-error" role="alert">{error}</div>}
       {message && <div className="booking-success" role="status"><CheckCircle2 size={20}/><span>{message}{receipt && <small> Registration Number: {receipt.registration_no} · सीट भुगतान के बाद आवंटित होगी। · सदस्य लॉगिन: मोबाइल नंबर + यही Registration Number।</small>}</span></div>}
+      {receipt && <PayBox mobile={form.mobile} regNo={receipt.registration_no} />}
       <div className="booking-terms"><label className="booking-consent"><input type="checkbox" required/> <span>मैं पुष्टि करता/करती हूँ कि दी गई जानकारी सही है और लाइब्रेरी के नियमों का पालन करूँगा/करूँगी। *</span></label></div>
       <div className="booking-actions"><button className="booking-submit" type="submit" disabled={submitting || loadingSeats || Boolean(receipt)}>{submitting ? 'जमा हो रहा है…' : receipt ? 'रजिस्ट्रेशन जमा हो गया' : 'रजिस्ट्रेशन जमा करें'}</button>{receipt && <button className="booking-print" type="button" onClick={() => window.print()}><Printer size={17}/> फॉर्म + ID Card PDF प्राप्त करें</button>}</div>
       <div className="booking-signatures"><div>आवेदक के हस्ताक्षर</div><div>लाइब्रेरी प्रतिनिधि के हस्ताक्षर</div><div>रसीद / शुल्क विवरण</div></div>

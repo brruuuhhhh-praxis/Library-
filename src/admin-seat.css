@@ -4,3 +4,13 @@
 .seat-panel .seat-meta{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 12px;font-size:14px}
 .seat-panel .seat-note{padding:10px 12px;border-radius:10px;background:rgba(179,32,46,.08);margin-bottom:12px;font-size:14px}
 .seat-panel .seat-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+.pay-box{margin:16px 0;padding:14px;border:2px dashed #b3202e;border-radius:14px}
+.pay-box h3{margin:0 0 10px}
+.pay-actions,.seat-payments .seat-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+a.booking-submit{display:inline-block;text-align:center;text-decoration:none}
+.pay-hint{font-size:13px;opacity:.8;overflow-wrap:anywhere}
+.pay-form{display:grid;gap:10px;margin-top:10px}
+.pay-history{display:grid;gap:8px;margin:10px 0}
+.pay-history>div{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(128,128,128,.12);font-size:14px}
+.seat-payments{margin-top:18px;padding-top:12px;border-top:1px solid rgba(128,128,128,.35)}

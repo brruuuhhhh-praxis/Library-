@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { supabase } from './lib/supabase.js';
 import { getISTDate } from './lib/dateUtils.js';
+import AdminPayments from './AdminPayments.jsx';
 import './admin-seat.css';
 
 const ID_TYPES = ['Aadhaar Card', 'Voter ID', 'PAN Card', 'Driving Licence', 'Other Government ID'];
 const nz = (v) => (String(v ?? '').trim() || null);
 
-export default function AdminSeatPanel({ seat, record, busy, onClose, onChanged, onToggleSeat, onAction }) {
+export default function AdminSeatPanel({ seat, record, busy, onClose, onChanged, onToggleSeat, onAction, onRefresh }) {
   const [f, setF] = useState(() => ({
     full_name: record?.full_name || '', father_name: record?.father_name || '', date_of_birth: record?.date_of_birth || '',
     mobile: record?.mobile || '', alternate_mobile: record?.alternate_mobile || '', emergency_contact: record?.emergency_contact || '',
@@ -66,5 +67,6 @@ export default function AdminSeatPanel({ seat, record, busy, onClose, onChanged,
         {!record && <button type="button" className="booking-print" disabled={busy} onClick={() => onToggleSeat(seat)}>{seat.status === 'available' ? 'सीट ब्लॉक करें' : 'सीट खाली करें'}</button>}
       </div>
     </form>
+    {record && <AdminPayments record={record} onRefresh={onRefresh || (() => {})} />}
   </div>;
 }

@@ -1,19 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, LogOut } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
+import PayBox from './PayBox.jsx';
 import './Booking.css';
 import './member.css';
 
 const KEY = 'ss-member';
 export function getMember() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }
-function validTill(iso) {
-  if (!iso) return '';
-  const [y, m, d] = iso.split('-').map(Number);
-  const t = new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
-  t.setDate(t.getDate() - 1);
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-}
-const STATUS = { pending: 'रजिस्ट्रेशन प्राप्त · भुगतान / सत्यापन बाकी' };
+const STATUS = { pending: 'रजिस्ट्रेशन प्राप्त · भुगतान / सत्यापन बाकी', active: 'सदस्यता सक्रिय', cancelled: 'सदस्यता रद्द' };
+const PAY = { submitted: 'जाँच में', verified: 'स्वीकृत', rejected: 'अस्वीकृत' };
 
 export default function MemberLogin({ onHome }) {
   const [member, setMember] = useState(getMember);
@@ -21,6 +16,19 @@ export default function MemberLogin({ onHome }) {
   const [regNo, setRegNo] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pays, setPays] = useState([]);
+
+  async function refresh(m) {
+    if (!supabase || !m?.mobile) return;
+    const [rowRes, payRes] = await Promise.all([
+      supabase.rpc('member_login', { p_mobile: m.mobile, p_reg_no: m.reg_no }),
+      supabase.rpc('member_payments', { p_mobile: m.mobile, p_reg_no: m.reg_no }),
+    ]);
+    const row = Array.isArray(rowRes.data) ? rowRes.data[0] : rowRes.data;
+    if (row) { const next = { ...m, ...row }; localStorage.setItem(KEY, JSON.stringify(next)); setMember(next); }
+    setPays(Array.isArray(payRes.data) ? payRes.data : []);
+  }
+  useEffect(() => { if (member?.mobile) refresh(member); /* eslint-disable-next-line */ }, [member?.reg_no]);
 
   async function login(e) {
     e.preventDefault(); setError('');
@@ -31,12 +39,14 @@ export default function MemberLogin({ onHome }) {
       if (err) throw err;
       const row = Array.isArray(data) ? data[0] : data;
       if (!row) { setError('मोबाइल नंबर या Registration Number गलत है। फॉर्म / ID Card पर लिखा नंबर देखें।'); return; }
-      const m = { ...row, reg_no: regNo.trim().toUpperCase() };
+      const m = { ...row, reg_no: regNo.trim().toUpperCase(), mobile: mobile.trim() };
       localStorage.setItem(KEY, JSON.stringify(m)); setMember(m);
     } catch { setError('लॉगिन नहीं हो पाया। इंटरनेट जाँचकर फिर प्रयास करें।'); }
     finally { setBusy(false); }
   }
-  function logout() { localStorage.removeItem(KEY); setMember(null); }
+  function logout() { localStorage.removeItem(KEY); setMember(null); setPays([]); }
+
+  const paidTill = pays.filter(p => p.status === 'verified' && p.period_end).map(p => p.period_end).sort().pop();
 
   return <main className="booking-page">
     <header className="booking-topbar"><button type="button" className="booking-back" onClick={onHome}><ArrowLeft size={17} /> होमपेज</button></header>
@@ -48,8 +58,10 @@ export default function MemberLogin({ onHome }) {
         <div><span>सीट</span><b>{member.seat_no ? `#${member.seat_no}` : '—'}</b></div>
         <div><span>स्थिति</span><b>{STATUS[member.status] || member.status}</b></div>
         <div><span>जॉइनिंग</span><b>{member.joining_date || '—'}</b></div>
-        <div><span>इस महीने की वैधता</span><b>{validTill(member.joining_date) || '—'} तक</b></div>
+        <div><span>फीस जमा है</span><b>{paidTill ? `${paidTill} तक` : 'भुगतान बाकी'}</b></div>
       </div>
+      {member.mobile ? <PayBox mobile={member.mobile} regNo={member.reg_no} onDone={() => refresh(member)} /> : <p>भुगतान के लिए एक बार लॉगआउट करके फिर लॉगिन करें।</p>}
+      {pays.length > 0 && <div className="pay-history"><h3>भुगतान इतिहास</h3>{pays.map((p, i) => <div key={i}><span>{new Date(p.created_at).toLocaleDateString('en-IN')}</span><b>₹{p.amount}</b><span>{PAY[p.status] || p.status}{p.period_end ? ` · ${p.period_end} तक` : ''}</span></div>)}</div>}
       <div className="booking-actions">
         <a className="booking-submit" href="#/reviews">रिव्यू / फीडबैक लिखें</a>
         <button type="button" className="booking-print" onClick={logout}><LogOut size={16} /> लॉगआउट</button>

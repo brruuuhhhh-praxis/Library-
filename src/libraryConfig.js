@@ -14,3 +14,8 @@ export const REGISTRATION_EXTRA_FIELDS = [
   { name: 'target_exam', label: 'तैयारी / कोर्स', type: 'select', required: false, options: ['UPSC', 'RAS / RPSC', 'SSC', 'Banking', 'Railway', 'Police / Army', 'School / College', 'अन्य'] },
   // { name: 'whatsapp', label: 'WhatsApp नंबर', type: 'tel', required: false },
 ];
+
+// Fee / UPI (fee badalni ho to SQL ke member_submit_payment mein bhi 450 badalna)
+export const LIBRARY_FEE = 450;
+export const UPI_ID = 'shokysoni@ybl';
+export const UPI_PAYEE = 'Shree Ji Library';
