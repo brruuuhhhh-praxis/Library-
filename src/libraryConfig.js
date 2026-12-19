@@ -19,3 +19,6 @@ export const REGISTRATION_EXTRA_FIELDS = [
 export const LIBRARY_FEE = 450;
 export const UPI_ID = 'shokysoni@ybl';
 export const UPI_PAYEE = 'Shree Ji Library';
+
+// Razorpay + Supabase setup poora hone ke baad ise true karo.
+export const PAYMENT_GATEWAY_ENABLED = false;
