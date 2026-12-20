@@ -23,6 +23,7 @@ export default function SiteHeader({ page = 'home' }) {
           <a className={page === "current-affairs" ? "active" : ""} href="#/current-affairs" onClick={closeMenu}>Current Affairs</a>
           <a className={page === "membership" ? "active" : ""} href="#/register" onClick={closeMenu}>Membership</a>
           <a className={page === 'reviews' ? 'active' : ''} href="#/reviews" onClick={closeMenu}>Reviews</a>
+          <a className={page === 'issues' ? 'active' : ''} href="#/issues" onClick={closeMenu}>मुद्दे</a>
           <a className={page === 'contact' ? 'active' : ''} href="#/contact" onClick={closeMenu}>Contact Us</a>
           <a className={page === 'login' ? 'active' : ''} href="#/login" onClick={closeMenu}>Member Login</a>
           <a className="ss-nav-cta" href="#/register" onClick={closeMenu}>रजिस्ट्रेशन शुरू करें <ArrowRight size={16} /></a>
