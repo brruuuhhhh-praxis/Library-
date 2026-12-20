@@ -30,4 +30,5 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
           GEMINI_FALLBACK_MODELS: gemini-3.5-flash
+          GEMINI_EDITOR_MODELS: gemini-3.5-flash,gemini-3.5-flash-lite
         run: python automation/publish_ca_v2.py

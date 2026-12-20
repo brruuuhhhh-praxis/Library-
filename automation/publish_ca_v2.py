@@ -19,7 +19,7 @@ from publish_current_affairs import FEEDS, IST, fetch_dipr, http_get, log, parse
 MODEL = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
 EXAMS = ["UPSC", "RPSC", "RSSB", "SSC", "RRB"]
 TARGETS = {"national": 7, "rajasthan": 5, "international": 3}
-POOL = {"national": 45, "rajasthan": 40, "international": 20}
+POOL = {"national": 80, "rajasthan": 50, "international": 40}
 TOPICS = ["राजव्यवस्था", "अर्थव्यवस्था", "अंतरराष्ट्रीय संबंध", "विज्ञान-तकनीक", "पर्यावरण", "रक्षा", "खेल",
           "पुरस्कार-नियुक्ति", "रिपोर्ट-सूचकांक", "रेलवे-परिवहन", "योजना", "राजस्थान विशेष", "अन्य"]
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
@@ -202,13 +202,14 @@ def _call_gemini_once(prompt: str, key: str, model: str) -> dict:
     return json.loads(text)
 
 
+EDITOR_MODELS = [m.strip() for m in (os.getenv("GEMINI_EDITOR_MODELS") or "gemini-3.5-flash,gemini-3.5-flash-lite").split(",") if m.strip()]
 FALLBACK_MODELS = [m.strip() for m in (os.getenv("GEMINI_FALLBACK_MODELS") or "gemini-3.5-flash").split(",") if m.strip()]
 
 
-def call_gemini(prompt: str, key: str) -> dict:
+def call_gemini(prompt: str, key: str, models: list[str] | None = None) -> dict:
     import time
     last: Exception | None = None
-    for model in [MODEL] + [m for m in FALLBACK_MODELS if m != MODEL]:
+    for model in (models or ([MODEL] + [m for m in FALLBACK_MODELS if m != MODEL])):
         for attempt in range(4):
             try:
                 return _call_gemini_once(prompt, key, model)
@@ -239,23 +240,106 @@ def clean(value: object) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
-def make_row(item, headline, summary, exams, priority, edition, now, topic="अन्य", key_points=None) -> dict:
+def make_row(item, headline, summary, exams, priority, edition, now, topic="अन्य", key_points=None, exam_hook="") -> dict:
     return {
         "edition_date": edition.isoformat(), "event_date": item["event_date"], "category": item["category"],
         "headline": headline[:200], "one_liner": summary[:690], "source_name": item["source_name"][:100],
         "source_url": item["source_url"], "quiz_questions": [], "priority": priority, "status": "published",
-        "published_at": now.isoformat(), "exams": exams, "topic": topic, "key_points": key_points or [],
+        "published_at": now.isoformat(), "exams": exams, "topic": topic, "key_points": key_points or [], "exam_hook": exam_hook or None,
     }
+
+
+SCREEN_PROMPT = """तुम "श्री जी लाइब्रेरी" के RPSC, RSSB, UPSC, SSC और RRB के विद्यार्थियों के मुख्य संपादक हो। नीचे आज की कई खबरों की सूची है (id, श्रेणी, स्रोत, शीर्षक, संक्षिप्त झलक)। तुम्हारा काम है उनमें से केवल वे खबरें छाँटना जिनसे परीक्षा में प्रश्न बनने की अच्छी संभावना है।
+
+हर खबर को importance दो (1 से 5): 5 = लगभग पक्का प्रश्न, 4 = अच्छी संभावना, 3 या कम = सामान्य खबर। केवल importance 4 या 5 वाली खबरें लौटाओ।
+
+अच्छी खबर (लो): सरकार/मंत्रिमंडल के नए निर्णय और योजनाएँ (नाम, लागत, लाभार्थी, लक्ष्य), नए कानून/संशोधन, ऐसे न्यायालयी फैसले जिनसे नया कानूनी सिद्धांत या व्याख्या बनी हो, RBI/अर्थव्यवस्था के निर्णय और आँकड़े, रिपोर्ट/सूचकांक (किसने जारी किया, भारत/राजस्थान की रैंक), भारत से जुड़े समझौते और सम्मेलन (कहाँ, किसके बीच, क्या तय हुआ), UN/WHO/IMF के निर्णय, विज्ञान-अंतरिक्ष-रक्षा की उपलब्धियाँ, महत्वपूर्ण पदों पर नियुक्तियाँ, पुरस्कार, बड़े खेल आयोजन के विजेता/मेजबान, महत्वपूर्ण दिवस, बड़ी परियोजनाएँ (लागत, लक्ष्य-तिथि, जिला), राजस्थान की योजनाएँ/नीतियाँ/बजट/नियुक्तियाँ/पुरस्कार/जीआई टैग।
+कमज़ोर खबर (छोड़ो): नियमित बैठक या समीक्षा जिसमें कोई निर्णय या आँकड़ा नहीं, किसी एक व्यक्ति का निजी मुकदमा/तलाक/ज़मानत, बयानबाज़ी, राजनीति, आरोप-प्रत्यारोप, दौरा/मुलाकात, अपराध/दुर्घटना/साइबर ठगी, स्थानीय घटना, यूनियन की हड़ताल/धमकी, सेलिब्रिटी, राय/विश्लेषण, रूटीन खबर।
+
+उदाहरण:
+- "171वीं राज्य स्तरीय बैंकर्स समिति की बैठक" → importance 2 (नियमित बैठक, कोई निर्णय नहीं), छोड़ो।
+- "सुप्रीम कोर्ट ने सेना अधिकारी को तलाक दिया" → importance 2-3 (निजी मामला), छोड़ो; पर अगर कोर्ट ने नया सिद्धांत तय किया हो तो 4।
+- "दौसा को ईसरदा बाँध से पेयजल, लागत 3,588 करोड़, लक्ष्य मार्च 2027" → importance 4-5, लो।
+- "बैंक पर साइबर हमला, 92 करोड़ निकाले" → importance 2, छोड़ो।
+
+अधिकतम संख्या: national 12, international 6, rajasthan 9। संख्या पूरी करने के लिए कमज़ोर खबर कभी मत लो; शून्य भी चलेगा। एक ही घटना की duplicate में सबसे अच्छा स्रोत लो।
+केवल valid JSON लौटाओ: {"picks":[{"source_id":"S001","importance":5}]}
+
+खबरें:
+"""
+
+WRITE_PROMPT = """तुम "श्री जी लाइब्रेरी" के RPSC, RSSB, UPSC, SSC और RRB के विद्यार्थियों के लिए करंट अफेयर्स नोट्स लिखने वाले अनुभवी संपादक हो। नीचे चुनी हुई खबरें हैं (पूरे स्रोत-पाठ के साथ)। हर खबर का एक परीक्षा-उपयोगी नोट लिखो। विद्यार्थियों को खबर नहीं, याद करने योग्य तथ्य चाहिए।
+
+अब भी जाँचो: यदि किसी खबर में, पूरा पाठ पढ़ने के बाद, याद रखने लायक ठोस तथ्य नहीं निकलते, तो उसे लौटाओ ही मत। importance (4 या 5) फिर से तय करो।
+
+हर नोट:
+- headline: संक्षिप्त, तथ्य-केंद्रित हिंदी (अंग्रेज़ी स्रोत हो तो अनुवाद; नाम और संस्थाएँ सही)।
+- summary: 15 से 35 शब्द, 1-2 वाक्य; क्या हुआ और क्यों महत्वपूर्ण।
+- key_points: 2 से 4 बिंदु, "शीर्षक: तथ्य" रूप में। हर बिंदु में नया तथ्य हो: संख्या, राशि, नाम, पद, तारीख, स्थान, लक्ष्य, लाभार्थी, अवधि, रैंक, किसने जारी किया। ऐसे बिंदु मत लिखो जो headline दोहराते हों या खुद-ब-खुद स्पष्ट हों (जैसे "न्यायालय: उच्चतम न्यायालय", "देश: तुर्किये", "स्थान: जयपुर" जब headline में पहले से हो)। हर बिंदु 90 अक्षर तक।
+- exam_hook: परीक्षा से जोड़ने वाली एक पंक्ति (अधिकतम 35 शब्द): या तो इस खबर से जुड़ा स्थिर (static) तथ्य, जैसे अनुच्छेद/कानून का अर्थ, संस्था का मुख्यालय या वर्ष, योजना का मंत्रालय, परियोजना की नदी/जिला; या एक संभावित प्रश्न-उत्तर। इसमें केवल वही स्थिर तथ्य लिखो जिन पर तुम्हें पूरा भरोसा है। ज़रा भी संदेह हो तो exam_hook खाली "" रखो। खबर की नई जानकारी (संख्या, तारीख, नाम) अपनी ओर से कभी मत जोड़ो; वह केवल स्रोत से आए।
+- topic: इनमें से एक: राजव्यवस्था, अर्थव्यवस्था, अंतरराष्ट्रीय संबंध, विज्ञान-तकनीक, पर्यावरण, रक्षा, खेल, पुरस्कार-नियुक्ति, रिपोर्ट-सूचकांक, रेलवे-परिवहन, योजना, राजस्थान विशेष, अन्य।
+- exams: UPSC, RPSC, RSSB, SSC, RRB में से जो लागू हों। राजस्थान की खबर: RPSC, RSSB। राष्ट्रीय/अंतरराष्ट्रीय नीति, अर्थव्यवस्था, राजव्यवस्था: UPSC (और RPSC)। तथ्य-आधारित खबरें (नियुक्ति, पुरस्कार, खेल, सम्मेलन, रक्षा, विज्ञान, रेलवे, रैंक): SSC और RRB भी।
+- केवल स्रोत के तथ्य; URL नहीं; source_id ज्यों-का-त्यों।
+- केवल valid JSON: {"items":[{"source_id":"S001","importance":5,"headline":"...","summary":"...","key_points":["लागत: ₹3,588 करोड़","लक्ष्य: मार्च 2027"],"exam_hook":"...","topic":"योजना","exams":["RPSC","RSSB"]}]}
+
+चुनी हुई खबरें:
+"""
+
+
+def wtokens(text: str) -> set:
+    return set(re.findall(r"[\w\u0900-\u097F]+", (text or "").lower()))
+
+
+def informative_points(points: list[str], headline: str) -> list[str]:
+    head = wtokens(headline)
+    out = []
+    for p in points:
+        label, sep, value = p.partition(":")
+        val, lab = (value, label) if sep and value.strip() else (p, "")
+        vt = wtokens(val)
+        if not vt or vt <= (head | wtokens(lab)):
+            continue  # repeats the headline / adds nothing
+        out.append(p)
+    return out
 
 
 def ai_rows(pool: list[dict], key: str, edition: dt.date, now: dt.datetime) -> list[dict]:
     for i, it in enumerate(pool, start=1):
         it["source_id"] = f"S{i:03d}"
-    compact = [{"source_id": it["source_id"], "category": it["category"], "source_name": it["source_name"],
-                "title": it["source_title"][:300], "description": it["source_description"][:800]} for it in pool]
-    data = call_gemini(PROMPT_HEAD + json.dumps(compact, ensure_ascii=False), key)
-    items = data.get("items", []) if isinstance(data, dict) else []
     allowed = {it["source_id"]: it for it in pool}
+
+    # ---- stage 1: screen all headlines ----
+    lines = [{"id": it["source_id"], "cat": it["category"], "src": it["source_name"],
+              "title": it["source_title"][:220], "gist": it["source_description"][:160]} for it in pool]
+    screen = call_gemini(SCREEN_PROMPT + json.dumps(lines, ensure_ascii=False), key, EDITOR_MODELS)
+    picks = []
+    for p in (screen.get("picks", []) if isinstance(screen, dict) else []):
+        if not isinstance(p, dict):
+            continue
+        try:
+            imp = int(p.get("importance", 0))
+        except (TypeError, ValueError):
+            imp = 0
+        if p.get("source_id") in allowed and imp >= 4:
+            picks.append((-imp, p["source_id"]))
+    picks.sort(key=lambda x: x[0])
+    buf = {c: int(TARGETS[c] * 1.5) + 1 for c in TARGETS}  # a few extra, stage 2 may drop weak ones
+    taken = {c: 0 for c in TARGETS}
+    chosen, seen_ids = [], set()
+    for _, sid in picks:
+        it = allowed[sid]
+        if sid in seen_ids or taken[it["category"]] >= buf[it["category"]]:
+            continue
+        seen_ids.add(sid); taken[it["category"]] += 1; chosen.append(it)
+    log(f"Screen: {len(pool)} headlines -> {len(chosen)} picked (" + ", ".join(f"{c}={taken[c]}" for c in TARGETS) + ")")
+    if not chosen:
+        return []
+
+    # ---- stage 2: write notes from full text ----
+    src = [{"source_id": it["source_id"], "category": it["category"], "source_name": it["source_name"],
+            "title": it["source_title"][:300], "description": it["source_description"][:1500]} for it in chosen]
+    data = call_gemini(WRITE_PROMPT + json.dumps(src, ensure_ascii=False), key, EDITOR_MODELS)
+    items = data.get("items", []) if isinstance(data, dict) else []
     ranked = []
     for story in items:
         if not isinstance(story, dict):
@@ -264,15 +348,14 @@ def ai_rows(pool: list[dict], key: str, edition: dt.date, now: dt.datetime) -> l
             imp = int(story.get("importance", 0))
         except (TypeError, ValueError):
             imp = 0
-        if imp < 4:
-            continue
-        ranked.append((-imp, story))
-    ranked.sort(key=lambda x: x[0])  # most important first (stable)
+        if imp >= 4:
+            ranked.append((-imp, story))
+    ranked.sort(key=lambda x: x[0])
     counts = {c: 0 for c in TARGETS}
     seen, rows = set(), []
     for _, story in ranked:
         sid = story.get("source_id")
-        if sid not in allowed or sid in seen:
+        if sid not in allowed or sid in seen or sid not in seen_ids:
             continue
         it = allowed[sid]
         cat = it["category"]
@@ -282,15 +365,19 @@ def ai_rows(pool: list[dict], key: str, edition: dt.date, now: dt.datetime) -> l
         if not (8 <= len(headline) <= 180 and 8 <= len(summary.split()) <= 60):
             log(f"WARN length check failed for {sid}; ignored")
             continue
+        kp_raw = story.get("key_points") if isinstance(story.get("key_points"), list) else []
+        kp = informative_points([clean(x)[:90] for x in kp_raw if isinstance(x, str) and clean(x)], headline)[:4]
+        hook = clean(story.get("exam_hook"))[:260]
+        if len(kp) < 2 and not (kp and hook):
+            log(f"WARN too little substance in {sid}; dropped")
+            continue
         score, groups = score_item(it)
         tagged = {e for e in (story.get("exams") or []) if e in EXAMS}
         exams = [e for e in EXAMS if e in tagged | set(exams_for(cat, score, groups))]
         topic = story.get("topic") if story.get("topic") in TOPICS else topic_for(cat, groups)
-        kp_raw = story.get("key_points") if isinstance(story.get("key_points"), list) else []
-        kp = [clean(x)[:90] for x in kp_raw if isinstance(x, str) and clean(x)][:4]
-        rows.append(make_row(it, headline, summary, exams, len(rows) + 1, edition, now, topic, kp))
+        rows.append(make_row(it, headline, summary, exams, len(rows) + 1, edition, now, topic, kp, hook))
         seen.add(sid); counts[cat] += 1
-    log(f"Gemini returned {len(items)} items; kept importance>=4: " + ", ".join(f"{c}={counts[c]}/{TARGETS[c]}" for c in TARGETS))
+    log(f"Editor kept: " + ", ".join(f"{c}={counts[c]}/{TARGETS[c]}" for c in TARGETS))
     return rows
 
 
@@ -323,7 +410,7 @@ def build_pool(candidates: list[dict]) -> list[dict]:
         scored = sorted(((score_item(it)[0], it) for it in candidates if it["category"] == cat), key=lambda x: -x[0])
         kept, seen_titles = [], []
         for s, it in scored:
-            if s < 2 or len(kept) >= size:
+            if s < 0 or len(kept) >= size:
                 continue
             tk = tokens(it["source_title"])
             if any(similar(tk, t) for t in seen_titles):

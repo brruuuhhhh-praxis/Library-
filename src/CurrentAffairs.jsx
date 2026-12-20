@@ -26,7 +26,8 @@ export default function CurrentAffairs() {
     let alive = true;
     const run = (cols) => supabase.from('current_affairs').select(cols).eq('status', 'published')
       .order('edition_date', { ascending: false }).order('priority', { ascending: true }).limit(500);
-    run(BASE_COLS + ',exams,topic,key_points')
+    run(BASE_COLS + ',exams,topic,key_points,exam_hook')
+      .then((res) => (res.error ? run(BASE_COLS + ',exams,topic,key_points') : res))
       .then((res) => (res.error ? run(BASE_COLS + ',exams') : res))
       .then((res) => (res.error ? run(BASE_COLS) : res))
       .then(({ data, error: err }) => {
@@ -79,6 +80,7 @@ export default function CurrentAffairs() {
                 {points ? (
                   <>
                     <ul style={{ margin: '8px 0', paddingLeft: 18 }}>{r.key_points.map((k, i) => <li key={i}>{k}</li>)}</ul>
+                    {r.exam_hook && <p style={{ margin: '6px 0', fontSize: '0.92em' }}>📌 <b>परीक्षा में:</b> {r.exam_hook}</p>}
                     <details><summary>थोड़ा विस्तार</summary><p>{r.one_liner}</p></details>
                   </>
                 ) : <p>{r.one_liner}</p>}
