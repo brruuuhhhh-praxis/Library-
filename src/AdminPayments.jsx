@@ -14,7 +14,7 @@ export default function AdminPayments({ record, onRefresh }) {
   const set = (e) => setF(p => ({ ...p, [e.target.name]: e.target.value }));
 
   async function load() {
-    const { data, error: err } = await supabase.from('library_payments')
+    const { data, error: err } = await supabase.from('library_fee_payments')
       .select('id,amount,method,utr,status,months,period_start,period_end,note,created_at')
       .eq('registration_id', record.id).neq('status', 'created').order('created_at', { ascending: false });
     if (err) setError('पेमेंट नहीं खुले। payments वाली SQL migration चलाई है या नहीं जाँचें।'); else setRows(data || []);
