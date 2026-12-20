@@ -183,8 +183,8 @@ PROMPT_HEAD = """तुम "श्री जी लाइब्रेरी" क
 """
 
 
-def call_gemini(prompt: str, key: str) -> dict:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(MODEL, safe='')}:generateContent"
+def _call_gemini_once(prompt: str, key: str, model: str) -> dict:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model, safe='')}:generateContent"
     body = json.dumps({
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 24000},
@@ -200,6 +200,36 @@ def call_gemini(prompt: str, key: str) -> dict:
     text = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought")).strip()
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
     return json.loads(text)
+
+
+FALLBACK_MODELS = [m.strip() for m in (os.getenv("GEMINI_FALLBACK_MODELS") or "gemini-3.5-flash").split(",") if m.strip()]
+
+
+def call_gemini(prompt: str, key: str) -> dict:
+    import time
+    last: Exception | None = None
+    for model in [MODEL] + [m for m in FALLBACK_MODELS if m != MODEL]:
+        for attempt in range(4):
+            try:
+                return _call_gemini_once(prompt, key, model)
+            except RuntimeError as exc:
+                last = exc
+                found = re.match(r"Gemini HTTP (\d+)", str(exc))
+                code = int(found.group(1)) if found else 0
+                if code in (429, 500, 502, 503, 504) and attempt < 3:
+                    wait = 20 * (2 ** attempt)
+                    log(f"WARN Gemini {model} HTTP {code}; retry in {wait}s ({attempt + 1}/3)")
+                    time.sleep(wait)
+                    continue
+                log(f"WARN Gemini {model} failed: {str(exc)[:200]}")
+                break
+            except (ValueError, KeyError, IndexError) as exc:  # bad/blocked JSON: one more try
+                last = exc
+                log(f"WARN Gemini {model} bad response: {exc}")
+                if attempt < 1:
+                    continue
+                break
+    raise RuntimeError(f"all Gemini models failed: {last}")
 
 
 def clean(value: object) -> str:
@@ -293,7 +323,7 @@ def build_pool(candidates: list[dict]) -> list[dict]:
         scored = sorted(((score_item(it)[0], it) for it in candidates if it["category"] == cat), key=lambda x: -x[0])
         kept, seen_titles = [], []
         for s, it in scored:
-            if s < (3 if cat == "rajasthan" else 4) or len(kept) >= size:
+            if s < 2 or len(kept) >= size:
                 continue
             tk = tokens(it["source_title"])
             if any(similar(tk, t) for t in seen_titles):
@@ -346,12 +376,16 @@ def main() -> int:
     log("Candidates by category: " + ", ".join(f"{c}={sum(1 for i in uniq if i['category'] == c)}" for c in TARGETS))
 
     since = (edition - dt.timedelta(days=7)).isoformat()
-    q = urllib.parse.urlencode({"edition_date": f"gte.{since}", "select": "source_url"})
+    q = urllib.parse.urlencode({"edition_date": f"gte.{since}", "select": "source_url,edition_date"})
     status, body = rest_request(f"{sb_url}/rest/v1/current_affairs?{q}", sb_key)
     if status < 200 or status >= 300:
         log(f"ERROR Supabase check failed: HTTP {status} {body[:400]}")
         return 3
-    existing = {r.get("source_url") for r in json.loads(body) if isinstance(r, dict)}
+    prior = [r for r in json.loads(body) if isinstance(r, dict)]
+    existing = {r.get("source_url") for r in prior}
+    if sum(1 for r in prior if r.get("edition_date") == edition.isoformat()) >= 5:
+        log(f"Edition {edition} already published. Nothing to do.")
+        return 0
     uniq = [it for it in uniq if it["source_url"] not in existing]
 
     pool = build_pool(uniq)
@@ -360,17 +394,23 @@ def main() -> int:
         return 0
 
     rows: list[dict] = []
+    ai_ok = False
     if gem_key:
         try:
             rows = ai_rows(pool, gem_key, edition, now)
+            ai_ok = True
         except Exception as exc:  # noqa: BLE001
             log(f"WARN Gemini failed: {exc}")
-    if len(rows) < 4:
-        log("Using rule-based fallback (no AI) notes.")
-        rows = fallback_rows(pool, edition, now)
+    if not ai_ok and len(rows) < 4:
+        if os.getenv("ALLOW_FALLBACK") == "1":
+            log("Using rule-based fallback (no AI) notes.")
+            rows = fallback_rows(pool, edition, now)
+        else:
+            log("ERROR Gemini notes could not be created. Nothing published (no English-news fallback). The next scheduled run will retry.")
+            return 6
     else:
         raj = sum(1 for r in rows if r["category"] == "rajasthan")
-        if raj < 3:
+        if raj < 3 and os.getenv("ALLOW_FALLBACK") == "1":
             extra = fallback_rows(pool, edition, now, only="rajasthan", limit=3 - raj, skip_urls={r["source_url"] for r in rows})
             log(f"Rajasthan top-up (no AI): +{len(extra)}")
             rows += extra
