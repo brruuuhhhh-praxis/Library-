@@ -52,7 +52,7 @@ export default function ArticlesAdmin({ onHome }) {
   useEffect(() => { if (session) load(); }, [session]);
 
   async function load() {
-    const { data, error: err } = await supabase.from('library_articles').select('id,title,status,published_at,created_at').order('created_at', { ascending: false });
+    const { data, error: err } = await supabase.from('library_articles').select('id,title,status,published_at,created_at').eq('kind', 'issue').order('created_at', { ascending: false });
     if (err) setError('लेख नहीं खुले। articles वाली SQL चलाई है और एडमिन लॉगिन है या नहीं जाँचें।'); else setList(data || []);
   }
   async function open(id) {

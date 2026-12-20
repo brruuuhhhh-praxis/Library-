@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, CalendarDays } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase.js';
 import './ca-feed.css';
+import CaArticles from './CaArticles.jsx';
 
 const CATS = [['all', 'सभी'], ['national', 'राष्ट्रीय'], ['international', 'अंतरराष्ट्रीय'], ['rajasthan', 'राजस्थान']];
 const LABEL = { national: 'राष्ट्रीय', international: 'अंतरराष्ट्रीय', rajasthan: 'राजस्थान' };
@@ -53,6 +54,7 @@ export default function CurrentAffairs() {
         <p>सिर्फ वही, जो परीक्षा के लिए ज़रूरी है। UPSC, RPSC, RSSB, SSC और RRB के लिए रोज़ के चुने हुए नोट्स, कुछ ही मिनट में पढ़ने लायक।</p>
       </section>
 
+      <CaArticles />
       {rows === null && <p className="ca2-note">समसामयिकी लोड हो रही है…</p>}
       {error && <p className="ca2-note ca2-err">{error}</p>}
       {rows && !rows.length && !error && (

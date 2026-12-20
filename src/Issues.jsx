@@ -24,7 +24,7 @@ function List() {
     window.scrollTo(0, 0);
     if (!isSupabaseConfigured) { setRows([]); return; }
     supabase.from('library_articles').select('id,title,summary,cover_url,published_at')
-      .eq('status', 'published').order('published_at', { ascending: false }).limit(100)
+      .eq('status', 'published').eq('kind', 'issue').order('published_at', { ascending: false }).limit(100)
       .then(({ data }) => setRows(data || []));
   }, []);
   return <main className="ca2">
@@ -53,12 +53,12 @@ function Article({ id }) {
   }, [id]);
   const share = a ? `https://wa.me/?text=${encodeURIComponent(`${a.title}\n${window.location.href}`)}` : '#';
   return <main className="ca2">
-    <p><a href="#/issues" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', color: 'inherit' }}><ArrowLeft size={16} /> सभी मुद्दे</a></p>
+    <p><a href={a && a.kind === 'current_affairs' ? '#/current-affairs' : '#/issues'} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', color: 'inherit' }}><ArrowLeft size={16} /> {a && a.kind === 'current_affairs' ? 'समसामयिकी' : 'सभी मुद्दे'}</a></p>
     {a === undefined && <p className="ca2-note">लोड हो रहा है…</p>}
     {a === null && <p className="ca2-note">यह लेख नहीं मिला।</p>}
     {a && <>
       <h1>{a.title}</h1>
-      <p className="art-meta">{a.status === 'draft' ? 'ड्राफ्ट (केवल एडमिन को दिख रहा है)' : fmt(a.published_at)}</p>
+      <p className="art-meta">{a.category && <b>{a.category} · </b>}{a.status === 'draft' ? 'ड्राफ्ट (केवल एडमिन को दिख रहा है)' : fmt(a.pub_date ? `${a.pub_date}T00:00:00` : a.published_at)}</p>
       {a.cover_url && <img className="art-cover" src={a.cover_url} alt="" />}
       <div className="art-body"><Markdown text={a.body} /></div>
       <div className="art-actions"><a href={share} target="_blank" rel="noopener noreferrer"><Share2 size={16} /> WhatsApp पर शेयर करें</a></div>
