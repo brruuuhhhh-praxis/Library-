@@ -22,3 +22,7 @@ export const UPI_PAYEE = 'Shree Ji Library';
 
 // Razorpay + Supabase setup poora hone ke baad ise true karo.
 export const PAYMENT_GATEWAY_ENABLED = false;
+
+// Testing phase: Current Affairs + Issues only for logged-in members (and admins).
+// Jab sab theek chale: false karke push karo -> sabke liye public.
+export const CONTENT_MEMBERS_ONLY = true;

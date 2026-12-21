@@ -3,6 +3,7 @@ import { ArrowLeft, ClipboardPaste, Copy } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase.js';
 import Markdown from './Markdown.jsx';
 import { CATEGORIES, parseBulk } from './bulkParse.js';
+import CaPublished from './CaPublished.jsx';
 import './Booking.css';
 import './articles.css';
 
@@ -93,7 +94,7 @@ export default function CaBulk({ onHome }) {
       try {
         const hash = await sha(norm(`${it.title}\n${it.content}`));
         const row = {
-          title: it.title.trim().slice(0, 200), summary: plain(it.content).slice(0, 180) || null, body: it.content, status: 'published',
+          title: it.title.trim().slice(0, 200), summary: plain(it.content).slice(0, 180) || null, body: it.meta ? `> ${it.meta}\n\n${it.content}` : it.content, status: 'published',
           published_at: new Date().toISOString(), kind: 'current_affairs', category: it.category,
           slug: `ca-${it.date.replaceAll('-', '')}-${hash.slice(0, 8)}`, content_hash: hash, pub_date: it.date,
         };
@@ -158,6 +159,7 @@ export default function CaBulk({ onHome }) {
           <a className="booking-print" href="#/current-affairs">समसामयिकी पेज देखें</a>
         </div>
       </div>}
+      <CaPublished />
     </>}
   </main>;
 }

@@ -1,6 +1,8 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import Home from './Home.jsx';
 import SiteHeader from './SiteHeader.jsx';
+import MemberGate from './MemberGate.jsx';
+import HeroLetters from './HeroLetters.jsx';
 const Registration = lazy(() => import('./Registration.jsx'));
 const Admin = lazy(() => import('./Admin.jsx'));
 const CurrentAffairs = lazy(() => import('./CurrentAffairs.jsx'));
@@ -58,18 +60,18 @@ function AppRoutes() {
   const home = () => { window.location.hash = '/'; window.scrollTo({ top: 0, behavior: 'smooth' }); };
   if (route === '/register') return <><SiteHeader page="membership" /><Suspense fallback={<RouteLoading />}><Registration onHome={home} onAdmin={() => { window.location.hash = '/admin'; }} /></Suspense></>;
   if (route === '/admin') return <><SiteHeader page="admin" /><Suspense fallback={<RouteLoading />}><Admin onHome={home} onRegister={() => { window.location.hash = '/register'; }} /></Suspense></>;
-  if (route === '/current-affairs') return <><SiteHeader page="current-affairs" /><Suspense fallback={<RouteLoading />}><CurrentAffairs onHome={home} /></Suspense></>;
+  if (route === '/current-affairs') return <><SiteHeader page="current-affairs" /><Suspense fallback={<RouteLoading />}><MemberGate><CurrentAffairs onHome={home} /></MemberGate></Suspense></>;
   if (route === '/ca-admin') return <><SiteHeader page="current-affairs" /><Suspense fallback={<RouteLoading />}><CurrentAffairsAdmin onHome={home} /></Suspense></>;
   if (route === '/login') return <><SiteHeader page="login" /><Suspense fallback={<RouteLoading />}><MemberLogin onHome={home} /></Suspense></>;
   if (route === '/reviews') return <><SiteHeader page="reviews" /><Suspense fallback={<RouteLoading />}><Reviews onHome={home} /></Suspense></>;
-  if (route === '/issues') return <><SiteHeader page="issues" /><Suspense fallback={<RouteLoading />}><Issues /></Suspense></>;
+  if (route === '/issues') return <><SiteHeader page="issues" /><Suspense fallback={<RouteLoading />}><MemberGate><Issues /></MemberGate></Suspense></>;
   if (route === '/ca-bulk') return <><SiteHeader page="admin" /><Suspense fallback={<RouteLoading />}><CaBulk onHome={home} /></Suspense></>;
-  if (route === '/ca-articles') return <><SiteHeader page="current-affairs" /><Suspense fallback={<RouteLoading />}><CaArticles standalone /></Suspense></>;
+  if (route === '/ca-articles') return <><SiteHeader page="current-affairs" /><Suspense fallback={<RouteLoading />}><MemberGate><CaArticles standalone /></MemberGate></Suspense></>;
   if (route === '/ca-manual') return <><SiteHeader page="admin" /><Suspense fallback={<RouteLoading />}><CaManual onHome={home} /></Suspense></>;
   if (route === '/articles-admin') return <><SiteHeader page="admin" /><Suspense fallback={<RouteLoading />}><ArticlesAdmin onHome={home} /></Suspense></>;
   if (route === '/about') return <><SiteHeader page="about" /><Home page="about" /></>;
   if (route === '/contact') return <><SiteHeader page="contact" /><Home page="contact" /></>;
-  return <><SiteHeader page="home" /><Home page="home" /></>;
+  return <><SiteHeader page="home" /><Home page="home" /><HeroLetters /></>;
 }
 
 export default function App() {

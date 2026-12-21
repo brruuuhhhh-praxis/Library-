@@ -23,3 +23,9 @@
 .art-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .art-editor textarea{width:100%;min-height:340px;font-size:16px;line-height:1.6}
 .art-preview{padding:12px;border:1px dashed rgba(128,128,128,.6);border-radius:12px;min-height:200px}
+
+/* list cards: title / excerpt stacked (ca-feed.css was turning the link into a row) */
+.ca2-card a.art-card{display:grid !important;grid-template-columns:1fr;gap:8px;align-items:start;justify-content:stretch}
+.ca2-card a.art-card h3{margin:0}
+.ca2-card a.art-card p{margin:0;opacity:.85}
+.ca2-card a.art-card .ca2-tag{justify-self:start}

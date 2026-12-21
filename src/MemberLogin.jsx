@@ -46,6 +46,7 @@ export default function MemberLogin({ onHome }) {
       }
       const m = { ...row, reg_no: regNo.trim().toUpperCase(), mobile: mobile.trim() };
       localStorage.setItem(KEY, JSON.stringify(m)); setMember(m);
+      try { const back = sessionStorage.getItem('ss-after-login'); if (back) { sessionStorage.removeItem('ss-after-login'); window.location.hash = back.replace(/^#/, ''); } } catch { /* ignore */ }
     } catch { setError('लॉगिन नहीं हो पाया। इंटरनेट जाँचकर फिर प्रयास करें।'); }
     finally { setBusy(false); }
   }
