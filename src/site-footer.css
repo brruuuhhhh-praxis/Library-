@@ -1,0 +1,11 @@
+.ss-foot{max-width:1100px;margin:36px auto 0;padding:26px 16px 96px;display:grid;gap:14px;color:#cfc6c6;border-top:1px solid rgba(255,255,255,.14);font-size:.95rem}
+.ss-foot-brand{display:grid;gap:2px}
+.ss-foot-brand strong{font-size:1.15rem;color:#fff}
+.ss-foot-brand span{opacity:.7}
+.ss-foot-links{display:flex;flex-wrap:wrap;gap:8px 18px}
+.ss-foot-links a{color:#ffd9dc;text-decoration:none}
+.ss-foot-links a:hover,.ss-foot-links a:focus-visible{text-decoration:underline}
+.ss-foot-more a{opacity:.75;font-size:.9rem}
+.ss-foot-wa{display:inline-flex;align-items:center;gap:6px;width:fit-content;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);color:#fff;text-decoration:none}
+.ss-foot small{opacity:.6}
+@media print{.ss-foot{display:none}}

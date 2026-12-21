@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import Home from './Home.jsx';
 import SiteHeader from './SiteHeader.jsx';
+import SiteFooter from './SiteFooter.jsx';
 import MemberGate from './MemberGate.jsx';
 import HeroLetters from './HeroLetters.jsx';
 const Registration = lazy(() => import('./Registration.jsx'));
@@ -75,5 +76,5 @@ function AppRoutes() {
 }
 
 export default function App() {
-  return <><AppRoutes /><WhatsAppFollow /></>;
+  return <><AppRoutes /><SiteFooter /><WhatsAppFollow /></>;
 }
