@@ -1,0 +1,49 @@
+.mk{max-width:960px;margin:0 auto;padding:18px 14px 90px;color:#f3eaea}
+.mk h1{font-size:clamp(1.6rem,5vw,2.3rem);margin:6px 0 4px}
+.mk h2{margin:0 0 8px}
+.mk .sub{opacity:.75;margin:0 0 16px}
+.mk-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);border-radius:18px;padding:16px;margin:12px 0}
+.mk-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.mk-set h3{margin:0 0 6px;font-size:1.08rem}
+.mk-meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.85rem;opacity:.8;margin:6px 0 12px}
+.mk-pill{display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(255,92,104,.16);border:1px solid rgba(255,92,104,.4);font-size:.8rem}
+.mk-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 20px;border-radius:12px;border:0;cursor:pointer;font:700 15px inherit;color:#fff;background:linear-gradient(135deg,#ff5c68,#b3202e);text-decoration:none}
+.mk-btn.alt{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22)}
+.mk-btn.gold{background:linear-gradient(135deg,#f6d77a,#c9972b);color:#2a1a02}
+.mk-btn:disabled{opacity:.5;cursor:not-allowed}
+.mk-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mk-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:0 -14px 10px;background:rgba(10,6,8,.92);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.12)}
+.mk-timer{font:800 1.25rem ui-monospace,monospace;padding:4px 12px;border-radius:10px;background:rgba(255,255,255,.08)}
+.mk-timer.low{color:#ff6b6b;animation:mkpulse 1s infinite}
+@keyframes mkpulse{50%{opacity:.55}}
+.mk-qno{opacity:.8;font-size:.9rem}
+.mk-q{font-size:1.06rem;line-height:1.75}
+.mk-opts{display:grid;gap:10px;margin:14px 0}
+.mk-opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer;line-height:1.6}
+.mk-opt b{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);font-size:.85rem}
+.mk-opt.sel{border-color:#f6d77a;background:rgba(246,215,122,.12)}
+.mk-opt.sel b{background:#f6d77a;color:#2a1a02}
+.mk-opt.ok{border-color:#3ecf8e;background:rgba(62,207,142,.14)}
+.mk-opt.ok b{background:#3ecf8e;color:#04210f}
+.mk-opt.bad{border-color:#ff6b6b;background:rgba(255,107,107,.14)}
+.mk-opt.bad b{background:#ff6b6b;color:#2b0505}
+.mk-opt:disabled{cursor:default}
+.mk-exp{margin-top:12px;padding:12px 14px;border-left:4px solid #f6d77a;background:rgba(246,215,122,.08);border-radius:0 12px 12px 0;line-height:1.75}
+.mk-exp h4{margin:0 0 6px;color:#f6d77a}
+.mk-pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px;margin:10px 0}
+.mk-pal button{height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:inherit;font:700 .95rem inherit;cursor:pointer}
+.mk-pal button.ans{background:rgba(246,215,122,.22);border-color:#f6d77a}
+.mk-pal button.mark{background:rgba(160,120,255,.3);border-color:#a078ff}
+.mk-pal button.cur{outline:2px solid #ff5c68}
+.mk-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:14px 0}
+.mk-stat{padding:12px;border-radius:14px;background:rgba(255,255,255,.06);text-align:center}
+.mk-stat strong{display:block;font-size:1.5rem}
+.mk-score{font-size:3rem;font-weight:800;color:#f6d77a;line-height:1}
+.mk-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden;margin:10px 0}
+.mk-bar i{display:block;height:100%;background:linear-gradient(90deg,#3ecf8e,#f6d77a)}
+.mk-gate{text-align:center;padding:30px 10px}
+.mk-err{padding:12px 14px;border-radius:12px;background:rgba(255,107,107,.14);border:1px solid rgba(255,107,107,.5);margin:12px 0}
+.mk-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.mk-tabs button{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.05);color:inherit;cursor:pointer}
+.mk-tabs button.on{background:#ff5c68;border-color:#ff5c68}
+.mk .art-body p{margin:.4em 0}
