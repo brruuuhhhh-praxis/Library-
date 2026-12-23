@@ -5,6 +5,7 @@ export const NAV_MAIN = [
   { label: 'समसामयिकी', href: '#/current-affairs', page: 'current-affairs', gated: true },
   { label: 'मुद्दे', href: '#/issues', page: 'issues', gated: true },
   { label: 'मॉक टेस्ट', href: '#/mock', page: 'mock', gated: true },
+  { label: 'ग्रुप स्टडी', href: '#/study', page: 'study', gated: true },
   { label: 'मेंबरशिप', href: '#/register', page: 'membership' },
   { label: 'संपर्क', href: '#/contact', page: 'contact' },
 ];

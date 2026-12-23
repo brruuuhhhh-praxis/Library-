@@ -16,6 +16,7 @@ const CaManual = lazy(() => import('./CaManual.jsx'));
 const CaBulk = lazy(() => import('./CaBulk.jsx'));
 const CaArticles = lazy(() => import('./CaArticles.jsx'));
 const Mock = lazy(() => import('./Mock.jsx'));
+const GroupStudy = lazy(() => import('./GroupStudy.jsx'));
 const MockAdmin = lazy(() => import('./MockAdmin.jsx'));
 import WhatsAppFollow from './WhatsAppFollow.jsx';
 
@@ -37,6 +38,7 @@ function readRoute() {
   if (route.startsWith('/ca-articles')) return '/ca-articles';
   if (route.startsWith('/mock-admin')) return '/mock-admin';
   if (route.startsWith('/mock')) return '/mock';
+  if (route.startsWith('/study')) return '/study';
   if (route.startsWith('/issues')) return '/issues';
   if (route.startsWith('/about')) return '/about';
   if (route.startsWith('/contact')) return '/contact';
@@ -49,7 +51,7 @@ try {
   if (!sessionStorage.getItem('ss-started')) {
     sessionStorage.setItem('ss-started', '1');
     const first = window.location.hash.replace(/^#/, '');
-    if (first && first !== '/' && !first.startsWith('/admin') && !first.startsWith('/ca-admin') && !first.startsWith('/issues') && !first.startsWith('/articles-admin') && !first.startsWith('/ca-manual') && !first.startsWith('/ca-bulk') && !first.startsWith('/ca-articles') && !first.startsWith('/mock')) {
+    if (first && first !== '/' && !first.startsWith('/admin') && !first.startsWith('/ca-admin') && !first.startsWith('/issues') && !first.startsWith('/articles-admin') && !first.startsWith('/ca-manual') && !first.startsWith('/ca-bulk') && !first.startsWith('/ca-articles') && !first.startsWith('/mock') && !first.startsWith('/study')) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
     }
   }
@@ -70,6 +72,7 @@ function AppRoutes() {
   if (route === '/login') return <><SiteHeader page="login" /><Suspense fallback={<RouteLoading />}><MemberLogin onHome={home} /></Suspense></>;
   if (route === '/reviews') return <><SiteHeader page="reviews" /><Suspense fallback={<RouteLoading />}><Reviews onHome={home} /></Suspense></>;
   if (route === '/issues') return <><SiteHeader page="issues" /><Suspense fallback={<RouteLoading />}><MemberGate><Issues /></MemberGate></Suspense></>;
+  if (route === '/study') return <Suspense fallback={<RouteLoading />}><GroupStudy /></Suspense>;
   if (route === '/mock-admin') return <><SiteHeader page="admin" /><Suspense fallback={<RouteLoading />}><MockAdmin onHome={home} /></Suspense></>;
   if (route === '/mock') return <><SiteHeader page="mock" /><Suspense fallback={<RouteLoading />}><Mock /></Suspense></>;
   if (route === '/ca-bulk') return <><SiteHeader page="admin" /><Suspense fallback={<RouteLoading />}><CaBulk onHome={home} /></Suspense></>;

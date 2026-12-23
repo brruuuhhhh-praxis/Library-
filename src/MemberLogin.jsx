@@ -69,6 +69,7 @@ export default function MemberLogin({ onHome }) {
       <p className="pay-hint">फीस का नवीनीकरण (Renew) लाइब्रेरी एडमिन करेंगे। फीस की तारीख खत्म होने से पहले लाइब्रेरी में Cash या QR से भुगतान करें।</p>
       {pays.length > 0 && <div className="pay-history"><h3>भुगतान इतिहास</h3>{pays.map((p, i) => <div key={i}><span>{new Date(p.created_at).toLocaleDateString('en-IN')}</span><b>₹{p.amount}</b><span>{PAY[p.status] || p.status}{p.period_end ? ` · ${p.period_end} तक` : ''}</span></div>)}</div>}
       <div className="booking-actions">
+        <a className="booking-submit" href="#/study">👥 ग्रुप स्टडी</a>
         <a className="booking-submit" href="#/mock">🎯 मॉक टेस्ट / प्रैक्टिस सेट</a>
         <a className="booking-submit" href="#/reviews">रिव्यू / फीडबैक लिखें</a>
         <button type="button" className="booking-print" onClick={logout}><LogOut size={16} /> लॉगआउट</button>
